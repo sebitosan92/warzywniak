@@ -1,0 +1,3315 @@
+package com.example.warzywniak.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MobileOff
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.warzywniak.data.CozyCatalog
+import com.example.warzywniak.data.ThemeCatalog
+import com.example.warzywniak.domain.GameEngine
+import com.example.warzywniak.model.AchievementRewardType
+import com.example.warzywniak.model.BoardSaveState
+import com.example.warzywniak.model.BoosterType
+import com.example.warzywniak.model.CozyProfileState
+import com.example.warzywniak.model.OrderState
+import com.example.warzywniak.model.ThemeConfig
+import com.example.warzywniak.model.TileState
+import com.example.warzywniak.model.UpgradeType
+import com.example.warzywniak.model.WheelPrizeType
+import com.example.warzywniak.ui.artwork.BackpackIllustration
+import com.example.warzywniak.ui.artwork.BoosterIconIllustration
+import com.example.warzywniak.ui.artwork.CoinIllustration
+import com.example.warzywniak.ui.artwork.CustomerAvatarIllustration
+import com.example.warzywniak.ui.artwork.DecorationIconIllustration
+import com.example.warzywniak.ui.artwork.EnergyBoltIllustration
+import com.example.warzywniak.ui.artwork.FortuneWheelIconIllustration
+import com.example.warzywniak.ui.artwork.GemIllustration
+import com.example.warzywniak.ui.artwork.GeneratorIllustration
+import com.example.warzywniak.ui.artwork.ItemIllustration
+import com.example.warzywniak.ui.artwork.ShopIconIllustration
+import com.example.warzywniak.ui.artwork.TrophyIconIllustration
+import com.example.warzywniak.update.AppUpdateStatus
+import com.example.warzywniak.update.GitHubUpdater
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+private fun CasualDialogShell(
+    title: String,
+    onDismiss: () -> Unit,
+    showCloseButton: Boolean = true,
+    headerLeadingIcon: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp)
+                .shadow(18.dp, RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(CasualColors.DarkWoodOutline)
+                .padding(2.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(CasualColors.GoldLight, CasualColors.GoldMain)))
+                .padding(2.5.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDark)))
+                .padding(8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(CasualColors.CreamLight, CasualColors.CreamDark)))
+                    .border(1.5.dp, CasualColors.GoldDark.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .padding(14.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(CasualColors.DarkWoodOutline)
+                            .padding(1.5.dp)
+                            .clip(RoundedCornerShape(13.5.dp))
+                            .background(CasualColors.GoldMain)
+                            .padding(1.5.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = if (showCloseButton) 38.dp else 12.dp)
+                        ) {
+                            if (headerLeadingIcon != null) {
+                                headerLeadingIcon()
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            CasualShadowText(
+                                text = title,
+                                color = CasualColors.CreamLight,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    if (showCloseButton) {
+                        GlossyCircleButton(
+                            onClick = onDismiss,
+                            topColor = CasualColors.RedTop,
+                            bottomColor = CasualColors.RedBottom,
+                            size = 34.dp,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Zamknij",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemePickerDialog(
+    activeThemeId: String,
+    completions: Map<String, Boolean>,
+    onSelectTheme: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    CasualDialogShell(
+        title = "Wybierz planszę",
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemeCatalog.allThemes.forEach { theme ->
+                val isActive = theme.id == activeThemeId
+                val isCompleted = completions[theme.id] == true
+                val isSeasonal = ThemeCatalog.isSeasonallyHighlighted(theme)
+
+                ThemeOptionCard(
+                    theme = theme,
+                    isActive = isActive,
+                    isCompleted = isCompleted,
+                    isSeasonal = isSeasonal,
+                    onClick = { onSelectTheme(theme.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionCard(
+    theme: ThemeConfig,
+    isActive: Boolean,
+    isCompleted: Boolean,
+    isSeasonal: Boolean,
+    onClick: () -> Unit
+) {
+    val borderColor = when {
+        isActive -> CasualColors.GreenMid
+        isSeasonal -> Color(0xFFD32F2F)
+        else -> CasualColors.WoodMedium.copy(alpha = 0.45f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isActive) Color(0xFFEAFBE7) else Color.White,
+        shadowElevation = if (isActive) 5.dp else 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = if (isActive || isSeasonal) 2.dp else 1.5.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(theme.palette.generatorRingInner, theme.palette.generatorRingOuter)
+                        )
+                    )
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(14.dp))
+                    .padding(5.dp)
+            ) {
+                GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey)
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = theme.name,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.DarkWoodOutline
+                    )
+                    if (isActive) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Aktywna plansza",
+                            tint = CasualColors.GreenMid,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = theme.subtitle,
+                    fontSize = 12.sp,
+                    color = Color(0xFF6D4C41),
+                    lineHeight = 15.sp
+                )
+
+                if (isSeasonal || isCompleted) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (isSeasonal) {
+                            Surface(
+                                color = Color(0xFFD32F2F),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFE082),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Grudniowy hit",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                        if (isCompleted) {
+                            Surface(
+                                color = CasualColors.GreenMid,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFD54F),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Ukończono",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DeleteConfirmDialog(
+    itemName: String,
+    artworkKey: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    CasualDialogShell(
+        title = "Usunąć przedmiot?",
+        onDismiss = onDismiss,
+        showCloseButton = false
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFFE4E6))
+                    .border(2.dp, CasualColors.RedTop, CircleShape)
+                    .padding(10.dp)
+            ) {
+                ItemIllustration(artworkKey = artworkKey)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Czy na pewno chcesz usunąć „$itemName”, aby zwolnić miejsce na planszy?",
+                color = Color(0xFF5D4037),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlossyPillButton(
+                    onClick = onDismiss,
+                    topColor = Color(0xFFA68B73),
+                    bottomColor = Color(0xFF7B614C),
+                    borderColor = CasualColors.CreamDark,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CasualShadowText(text = "Anuluj", fontSize = 14.sp)
+                }
+
+                GlossyPillButton(
+                    onClick = onConfirm,
+                    topColor = CasualColors.RedTop,
+                    bottomColor = CasualColors.RedBottom,
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CasualShadowText(text = "Usuń", fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FinalOrderCompletedDialog(
+    theme: ThemeConfig,
+    onKeepPlaying: () -> Unit,
+    onChooseTheme: () -> Unit
+) {
+    val finalItem = theme.items.last()
+    CasualDialogShell(
+        title = "Finał ukończony!",
+        onDismiss = onKeepPlaying,
+        showCloseButton = false
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(CasualColors.GoldLight, theme.palette.generatorRingInner, CasualColors.GoldMain)
+                        )
+                    )
+                    .border(2.5.dp, CasualColors.DarkWoodOutline, CircleShape)
+                    .padding(10.dp)
+            ) {
+                ItemIllustration(artworkKey = finalItem.artworkKey)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Zamówienie finałowe ukończone!",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CasualColors.DarkWoodOutline,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Brawo! Udało Ci się dostarczyć: ${finalItem.name}. Plansza „${theme.name}” została oznaczona jako ukończona, ale możesz grać dalej lub wybrać kolejną planszę.",
+                color = Color(0xFF5D4037),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlossyPillButton(
+                    onClick = onChooseTheme,
+                    topColor = CasualColors.AmberTop,
+                    bottomColor = CasualColors.AmberBottom,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CasualShadowText(text = "Zmień planszę", fontSize = 13.sp)
+                }
+                GlossyPillButton(
+                    onClick = onKeepPlaying,
+                    topColor = CasualColors.GreenTop,
+                    bottomColor = CasualColors.GreenBottom,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CasualShadowText(text = "Graj dalej", fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+private data class BackpackItemDisplay(
+    val name: String,
+    val artworkKey: String,
+    val badgeText: String,
+    val isWild: Boolean
+)
+
+private fun resolveBackpackItem(theme: ThemeConfig, level: Int?): BackpackItemDisplay? {
+    if (level == null) return null
+    if (level == GameEngine.WILD_CARD_LEVEL) {
+        return BackpackItemDisplay(
+            name = "Karta WILD",
+            artworkKey = "special_wild",
+            badgeText = "WILD",
+            isWild = true
+        )
+    }
+    val item = theme.itemForLevel(level) ?: return null
+    return BackpackItemDisplay(
+        name = item.name,
+        artworkKey = item.artworkKey,
+        badgeText = "${item.level}",
+        isWild = false
+    )
+}
+
+@Composable
+fun BackpackDialog(
+    theme: ThemeConfig,
+    backpack: List<Int>,
+    backpackCapacity: Int,
+    selectedBoardItemLevel: Int?,
+    onStoreSelected: () -> Unit,
+    onRetrieve: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val selectedDisplay = resolveBackpackItem(theme, selectedBoardItemLevel)
+    val hasSpace = backpack.size < backpackCapacity
+
+    CasualDialogShell(
+        title = "Plecak (${backpack.size}/$backpackCapacity)",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Box(modifier = Modifier.size(26.dp)) {
+                BackpackIllustration()
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (selectedDisplay != null && hasSpace) {
+                GlossyPillButton(
+                    onClick = onStoreSelected,
+                    topColor = CasualColors.GreenTop,
+                    bottomColor = CasualColors.GreenBottom,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x33FFFFFF))
+                                .padding(2.dp)
+                        ) {
+                            ItemIllustration(artworkKey = selectedDisplay.artworkKey)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CasualShadowText(
+                            text = "Schowaj zaznaczony: ${selectedDisplay.name}",
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Siatka slotów plecaka (po 5 w rzędzie, wspiera pojemność od 5 do 13)
+            val columns = 5
+            val slotRows = (0 until backpackCapacity).toList().chunked(columns)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                slotRows.forEach { rowIndices ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowIndices.forEach { slotIdx ->
+                            val itemLevel = backpack.getOrNull(slotIdx)
+                            val display = resolveBackpackItem(theme, itemLevel)
+                            val slotShape = RoundedCornerShape(14.dp)
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(slotShape)
+                                    .background(
+                                        when {
+                                            display?.isWild == true -> Color(0xFF4C1D95).copy(alpha = 0.14f)
+                                            display != null -> theme.palette.tileOpenLight
+                                            else -> Color(0xFFE7D3B1)
+                                        }
+                                    )
+                                    .border(
+                                        width = if (display != null) 2.dp else 1.5.dp,
+                                        color = if (display != null) CasualColors.GoldMain else CasualColors.WoodMedium.copy(alpha = 0.4f),
+                                        shape = slotShape
+                                    )
+                                    .then(
+                                        if (display != null) {
+                                            Modifier.clickable { onRetrieve(slotIdx) }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .padding(5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (display != null) {
+                                    ItemIllustration(artworkKey = display.artworkKey)
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (display.isWild) Color(0xFF7C3AED)
+                                                else CasualColors.WoodDark
+                                            )
+                                            .border(1.dp, CasualColors.GoldMain, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = display.badgeText,
+                                            color = CasualColors.GoldLight,
+                                            fontSize = if (display.isWild) 7.5.sp else 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .background(CasualColors.WoodMedium.copy(alpha = 0.16f))
+                                    )
+                                }
+                            }
+                        }
+                        repeat(columns - rowIndices.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = if (backpack.isEmpty()) {
+                    "Plecak jest pusty. Zaznacz przedmiot na planszy, aby go tu schować i zwolnić miejsce."
+                } else {
+                    "Dotknij przedmiotu w plecaku, aby przenieść go z powrotem na wolne pole planszy."
+                },
+                color = Color(0xFF6D4C41),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun InfoEncyclopediaDialog(
+    theme: ThemeConfig,
+    highestDiscoveredLevel: Int,
+    soundEnabled: Boolean,
+    vibrationEnabled: Boolean,
+    customLoveNote: String = "",
+    appVersionName: String = "1.0.0",
+    githubRepoSlug: String = GitHubUpdater.DEFAULT_GITHUB_REPO,
+    updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
+    onToggleSound: () -> Unit,
+    onToggleVibration: () -> Unit,
+    onSaveCustomLoveNote: (String) -> Unit = {},
+    onSaveGitHubRepo: (String) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadAndInstallUpdate: () -> Unit = {},
+    onInstallDownloadedUpdate: () -> Unit = {},
+    onOpenUnknownSourcesSettings: () -> Unit = {},
+    onResetBoard: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var confirmReset by remember { mutableStateOf(false) }
+    var showDedication by remember { mutableStateOf(false) }
+    var noteDraft by remember(customLoveNote) { mutableStateOf(customLoveNote) }
+
+    CasualDialogShell(
+        title = "Przewodnik • ${theme.name}",
+        onDismiss = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 500.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, CasualColors.GoldMain.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Zasady gry",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.DarkWoodOutline
+                    )
+                    RuleBullet("Łącz 2 takie same przedmioty, aby odkrywać wyższe poziomy.")
+                    RuleBullet("Łącz z przedmiotami na karmelowych polach, by odblokować nowe miejsca.")
+                    RuleBullet("Realizuj dwa równoległe zamówienia i zbieraj monety do Sklepu.")
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Łańcuch odkryć (${highestDiscoveredLevel}/${theme.maxLevel})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CasualColors.DarkWoodOutline
+                )
+                val columns = if (theme.items.size >= 9) 5 else 4
+                val rows = theme.items.chunked(columns)
+                rows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            val discovered = item.level <= highestDiscoveredLevel
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (discovered) Color.White else Color(0xFFE7D3B1))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (discovered) CasualColors.GoldMain else CasualColors.WoodMedium.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(vertical = 5.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(modifier = Modifier.size(34.dp)) {
+                                    ItemIllustration(
+                                        artworkKey = item.artworkKey,
+                                        isSilhouette = !discovered,
+                                        silhouetteColor = CasualColors.WoodDark
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (discovered) item.name else "???",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (discovered) CasualColors.DarkWoodOutline else Color(0xFF7B5A3E),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    SettingsSwitchRow(
+                        label = "Dźwięk",
+                        checked = soundEnabled,
+                        icon = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        onToggle = onToggleSound
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0x22795548))
+                    )
+                    SettingsSwitchRow(
+                        label = "Wibracje",
+                        checked = vibrationEnabled,
+                        icon = if (vibrationEnabled) Icons.Rounded.Vibration else Icons.Rounded.MobileOff,
+                        onToggle = onToggleVibration
+                    )
+                }
+            }
+
+            // Rozwijana karta osobistej dedykacji ❤️
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFFFF5F8),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, Color(0xFFF48FB1), RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showDedication = !showDedication }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Osobista dedykacja ❤️",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF880E4F)
+                        )
+                        Icon(
+                            imageVector = if (showDedication) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = if (showDedication) "Zwiń" else "Rozwiń",
+                            tint = Color(0xFF880E4F),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showDedication) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Wpisz własny liścik do wyjątkowych zamówień ❤️ (zostaw puste, aby użyć domyślnych).",
+                                fontSize = 11.sp,
+                                color = Color(0xFF6D4C41),
+                                lineHeight = 14.5.sp
+                            )
+                            OutlinedTextField(
+                                value = noteDraft,
+                                onValueChange = { noteDraft = it },
+                                placeholder = {
+                                    Text(
+                                        text = "Np. Spokojnego lotu, Kochanie! ❤️",
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                minLines = 2,
+                                maxLines = 4,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = CasualColors.DarkWoodOutline,
+                                    unfocusedTextColor = CasualColors.DarkWoodOutline,
+                                    focusedBorderColor = Color(0xFFD81B60),
+                                    unfocusedBorderColor = Color(0xFFF48FB1),
+                                    focusedContainerColor = Color.White,
+                                    unfocusedContainerColor = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            GlossyPillButton(
+                                onClick = { onSaveCustomLoveNote(noteDraft) },
+                                topColor = Color(0xFFEC407A),
+                                bottomColor = Color(0xFFAD1457),
+                                borderColor = Color(0xFFFFD1DC),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                CasualShadowText(text = "Zapisz liścik", fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Aktualizacja gry z GitHub Releases
+            GitHubUpdateSection(
+                appVersionName = appVersionName,
+                githubRepoSlug = githubRepoSlug,
+                updateStatus = updateStatus,
+                onSaveRepo = onSaveGitHubRepo,
+                onCheckForUpdates = onCheckForUpdates,
+                onDownloadAndInstall = onDownloadAndInstallUpdate,
+                onInstallDownloaded = onInstallDownloadedUpdate,
+                onOpenSettings = onOpenUnknownSourcesSettings
+            )
+
+            if (!confirmReset) {
+                GlossyPillButton(
+                    onClick = { confirmReset = true },
+                    topColor = CasualColors.RedTop,
+                    bottomColor = CasualColors.RedBottom,
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        CasualShadowText(text = "Resetuj planszę", fontSize = 13.sp)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GlossyPillButton(
+                        onClick = { confirmReset = false },
+                        topColor = Color(0xFFA68B73),
+                        bottomColor = Color(0xFF7B614C),
+                        borderColor = CasualColors.CreamDark,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        CasualShadowText(text = "Anuluj", fontSize = 13.sp)
+                    }
+                    GlossyPillButton(
+                        onClick = {
+                            confirmReset = false
+                            onResetBoard()
+                        },
+                        topColor = CasualColors.RedTop,
+                        bottomColor = CasualColors.RedBottom,
+                        borderColor = CasualColors.GoldLight,
+                        modifier = Modifier.weight(1.3f)
+                    ) {
+                        CasualShadowText(text = "Potwierdź reset", fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GitHubUpdateSection(
+    appVersionName: String,
+    githubRepoSlug: String,
+    updateStatus: AppUpdateStatus,
+    onSaveRepo: (String) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadAndInstall: () -> Unit,
+    onInstallDownloaded: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    var showRepoEditor by remember { mutableStateOf(false) }
+    var repoDraft by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFF0F9FF),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.5.dp, Color(0xFF64B5F6), RoundedCornerShape(14.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = CasualColors.BlueBottom,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Aktualizacje (GitHub) • v$appVersionName",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.NavyTrackBottom,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFDCEEFB))
+                        .border(1.dp, Color(0xFF64B5F6), RoundedCornerShape(8.dp))
+                        .clickable { showRepoEditor = !showRepoEditor }
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = if (showRepoEditor) "Ukryj" else "Repo",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CasualColors.NavyTrackBottom
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = showRepoEditor) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Repozytorium GitHub (właściciel/nazwa):",
+                        fontSize = 11.sp,
+                        color = Color(0xFF5D4037)
+                    )
+                    OutlinedTextField(
+                        value = repoDraft,
+                        onValueChange = { repoDraft = it },
+                        singleLine = true,
+                        placeholder = { Text(GitHubUpdater.DEFAULT_GITHUB_REPO, fontSize = 12.sp) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = CasualColors.DarkWoodOutline,
+                            unfocusedTextColor = CasualColors.DarkWoodOutline,
+                            focusedBorderColor = CasualColors.BlueMid,
+                            unfocusedBorderColor = Color(0xFF90CAF9),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GlossyPillButton(
+                        onClick = {
+                            onSaveRepo(repoDraft)
+                            showRepoEditor = false
+                        },
+                        topColor = CasualColors.BlueTop,
+                        bottomColor = CasualColors.BlueBottom,
+                        borderColor = Color(0xFFB3E5FC),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CasualShadowText(text = "Zapisz repozytorium", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            when (updateStatus) {
+                AppUpdateStatus.Idle -> {
+                    Text(
+                        text = "Sprawdź ręcznie, czy na GitHubie czeka nowa wersja gry ($githubRepoSlug).",
+                        fontSize = 11.sp,
+                        color = Color(0xFF455A64),
+                        lineHeight = 15.sp
+                    )
+                    GlossyPillButton(
+                        onClick = onCheckForUpdates,
+                        topColor = CasualColors.BlueTop,
+                        bottomColor = CasualColors.BlueBottom,
+                        borderColor = CasualColors.GoldLight,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CasualShadowText(text = "Sprawdź aktualizacje", fontSize = 12.5.sp)
+                        }
+                    }
+                }
+
+                AppUpdateStatus.Checking -> {
+                    Text(
+                        text = "Sprawdzanie najnowszej wersji na GitHubie...",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CasualColors.NavyTrackBottom
+                    )
+                    LinearProgressIndicator(
+                        color = CasualColors.BlueMid,
+                        trackColor = Color(0xFFBBDEFB),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                    )
+                }
+
+                is AppUpdateStatus.UpToDate -> {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFE8F5E9),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, CasualColors.GreenMid, RoundedCornerShape(10.dp))
+                    ) {
+                        Text(
+                            text = "Masz najnowszą wersję (v${updateStatus.currentVersion}) ✓",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1B5E20),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                    GlossyPillButton(
+                        onClick = onCheckForUpdates,
+                        topColor = CasualColors.BlueTop,
+                        bottomColor = CasualColors.BlueBottom,
+                        borderColor = Color(0xFFB3E5FC),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CasualShadowText(text = "Sprawdź ponownie", fontSize = 12.sp)
+                    }
+                }
+
+                is AppUpdateStatus.UpdateAvailable -> {
+                    val release = updateStatus.release
+                    val sizeMb = if (release.apkSizeBytes > 0L) {
+                        String.format(Locale.US, " (%.1f MB)", release.apkSizeBytes / (1024.0 * 1024.0))
+                    } else {
+                        ""
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFFBE6),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(10.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Dostępna nowa wersja: ${release.tagName}$sizeMb",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CasualColors.DarkWoodOutline
+                            )
+                            if (release.notes.isNotBlank()) {
+                                Text(
+                                    text = release.notes,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF5D4037),
+                                    maxLines = 5,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 14.5.sp
+                                )
+                            }
+                        }
+                    }
+                    GlossyPillButton(
+                        onClick = onDownloadAndInstall,
+                        topColor = CasualColors.GreenTop,
+                        bottomColor = CasualColors.GreenBottom,
+                        borderColor = CasualColors.GoldLight,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDownload,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CasualShadowText(
+                                text = if (release.apkDownloadUrl != null) "Pobierz i zainstaluj" else "Otwórz stronę wydania",
+                                fontSize = 12.5.sp
+                            )
+                        }
+                    }
+                }
+
+                is AppUpdateStatus.Downloading -> {
+                    Text(
+                        text = "Pobieranie aktualizacji (${updateStatus.release.tagName})... ${updateStatus.progressPercent}%",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CasualColors.NavyTrackBottom
+                    )
+                    LinearProgressIndicator(
+                        progress = { (updateStatus.progressPercent / 100f).coerceIn(0f, 1f) },
+                        color = CasualColors.GreenMid,
+                        trackColor = Color(0xFFBBDEFB),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                    )
+                }
+
+                is AppUpdateStatus.ReadyToInstall -> {
+                    if (updateStatus.needsInstallPermission) {
+                        Text(
+                            text = "Włącz jednorazowo zgodę na instalację aktualizacji w ustawieniach Androida, a potem kliknij Zainstaluj.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF5D4037),
+                            lineHeight = 15.sp
+                        )
+                        GlossyPillButton(
+                            onClick = onOpenSettings,
+                            topColor = CasualColors.AmberTop,
+                            bottomColor = CasualColors.AmberBottom,
+                            borderColor = CasualColors.GoldLight,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                CasualShadowText(text = "1. Włącz zgodę w ustawieniach", fontSize = 11.5.sp)
+                            }
+                        }
+                        GlossyPillButton(
+                            onClick = onInstallDownloaded,
+                            topColor = CasualColors.GreenTop,
+                            bottomColor = CasualColors.GreenBottom,
+                            borderColor = CasualColors.GoldLight,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            CasualShadowText(text = "2. Zainstaluj aktualizację", fontSize = 12.sp)
+                        }
+                    } else {
+                        Text(
+                            text = "Aktualizacja (${updateStatus.release.tagName}) pobrana i gotowa!",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1B5E20)
+                        )
+                        GlossyPillButton(
+                            onClick = onInstallDownloaded,
+                            topColor = CasualColors.GreenTop,
+                            bottomColor = CasualColors.GreenBottom,
+                            borderColor = CasualColors.GoldLight,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            CasualShadowText(text = "Zainstaluj teraz", fontSize = 12.5.sp)
+                        }
+                    }
+                }
+
+                is AppUpdateStatus.Error -> {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFEBEE),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFFEF9A9A), RoundedCornerShape(10.dp))
+                    ) {
+                        Text(
+                            text = updateStatus.message,
+                            fontSize = 11.sp,
+                            color = Color(0xFFB71C1C),
+                            lineHeight = 14.5.sp,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                        )
+                    }
+                    GlossyPillButton(
+                        onClick = onCheckForUpdates,
+                        topColor = CasualColors.BlueTop,
+                        bottomColor = CasualColors.BlueBottom,
+                        borderColor = CasualColors.GoldLight,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CasualShadowText(text = "Spróbuj ponownie", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuleBullet(text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .padding(top = 5.dp)
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(CasualColors.AmberMid)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = Color(0xFF5D4037),
+            lineHeight = 16.sp
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    checked: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = CasualColors.WoodDark,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = CasualColors.DarkWoodOutline
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = CasualColors.GreenMid,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFB5A391)
+            )
+        )
+    }
+}
+
+@Composable
+fun ItemInspectDialog(
+    theme: ThemeConfig,
+    itemLevel: Int,
+    highestDiscoveredLevel: Int,
+    activeOrders: List<OrderState> = emptyList(),
+    boardState: BoardSaveState? = null,
+    onDismiss: () -> Unit
+) {
+    val item = theme.itemForLevel(itemLevel) ?: return
+    val matchingReq = activeOrders
+        .flatMap { it.allRequirements }
+        .firstOrNull { it.targetLevel == itemLevel }
+    val discovered = itemLevel <= highestDiscoveredLevel
+    val isKnown = discovered || matchingReq != null
+    val prevItem = if (itemLevel > 1) theme.itemForLevel(itemLevel - 1) else null
+
+    CasualDialogShell(
+        title = if (isKnown) item.name else "Nieodkryty przedmiot",
+        onDismiss = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isKnown) theme.palette.tileOpenLight
+                        else Color(0xFFE7D3B1)
+                    )
+                    .border(2.5.dp, CasualColors.GoldMain, CircleShape)
+                    .padding(10.dp)
+            ) {
+                ItemIllustration(
+                    artworkKey = item.artworkKey,
+                    isSilhouette = !isKnown,
+                    silhouetteColor = CasualColors.WoodDark
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(CasualColors.WoodDark)
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                CasualShadowText(
+                    text = "Poziom ${item.level} / ${theme.maxLevel}",
+                    color = CasualColors.GoldLight,
+                    fontSize = 12.sp
+                )
+            }
+
+            if (matchingReq != null) {
+                val owned = boardState?.let { GameEngine.countItemsOfLevel(it, itemLevel) } ?: 0
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(CasualColors.GreenTop, CasualColors.GreenBottom)))
+                        .border(1.5.dp, CasualColors.GoldLight, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    CasualShadowText(
+                        text = "Zamówienie klienta: masz $owned / ${matchingReq.requiredCount} szt.",
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Wizualna karta receptury "Jak zdobyć?"
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.2.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Jak zdobyć?",
+                        color = CasualColors.WoodDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (item.level > 1 && prevItem != null) {
+                        val prevKnown = prevItem.level <= highestDiscoveredLevel
+                        val prevName = if (prevKnown) prevItem.name else "???"
+                        val targetDisplayName = if (isKnown) item.name else "???"
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RecipeMiniTile(
+                                background = if (prevKnown) theme.palette.tileOpenLight else Color(0xFFE7D3B1)
+                            ) {
+                                ItemIllustration(
+                                    artworkKey = prevItem.artworkKey,
+                                    isSilhouette = !prevKnown,
+                                    silhouetteColor = CasualColors.WoodDark
+                                )
+                            }
+                            Text(
+                                text = "+",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = CasualColors.WoodDark
+                            )
+                            RecipeMiniTile(
+                                background = if (prevKnown) theme.palette.tileOpenLight else Color(0xFFE7D3B1)
+                            ) {
+                                ItemIllustration(
+                                    artworkKey = prevItem.artworkKey,
+                                    isSilhouette = !prevKnown,
+                                    silhouetteColor = CasualColors.WoodDark
+                                )
+                            }
+                            Text(
+                                text = "➔",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = CasualColors.GreenMid
+                            )
+                            RecipeMiniTile(
+                                background = if (isKnown) theme.palette.tileOpenLight else Color(0xFFE7D3B1),
+                                borderColor = CasualColors.GreenMid
+                            ) {
+                                ItemIllustration(
+                                    artworkKey = item.artworkKey,
+                                    isSilhouette = !isKnown,
+                                    silhouetteColor = CasualColors.WoodDark
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Połącz 2× $prevName (poz. ${prevItem.level}), aby uzyskać: $targetDisplayName",
+                            color = CasualColors.DarkWoodOutline,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 16.sp
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(theme.palette.generatorRingInner, theme.palette.generatorRingOuter)
+                                        )
+                                    )
+                                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(11.dp))
+                                    .padding(4.dp)
+                            ) {
+                                GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey)
+                            }
+                            Text(
+                                text = "➔",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = CasualColors.GreenMid
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(theme.palette.tileOpenLight)
+                                    .border(1.5.dp, CasualColors.GreenMid, RoundedCornerShape(11.dp))
+                                    .padding(4.dp)
+                            ) {
+                                ItemIllustration(artworkKey = item.artworkKey)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Kliknij ${theme.generatorName}, aby wylosować: ${item.name}",
+                            color = CasualColors.DarkWoodOutline,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            GlossyPillButton(
+                onClick = onDismiss,
+                topColor = CasualColors.GreenTop,
+                bottomColor = CasualColors.GreenBottom,
+                modifier = Modifier.fillMaxWidth(0.6f)
+            ) {
+                CasualShadowText(text = "OK", fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipeMiniTile(
+    background: Color,
+    borderColor: Color = CasualColors.GoldMain,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(background)
+            .border(1.5.dp, borderColor, RoundedCornerShape(11.dp))
+            .padding(4.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun StageRewardDialog(
+    completedStageNumber: Int,
+    nextStageIndex: Int,
+    nextBoardSize: Int,
+    bonusCoins: Int,
+    starsEarned: Int = 3,
+    gemsEarned: Int = 1,
+    bonusBooster: BoosterType? = null,
+    carriedItemsCount: Int,
+    onContinue: () -> Unit
+) {
+    val pulseTransition = rememberInfiniteTransition(label = "reward_pulse")
+    val coinScale by pulseTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(680, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "coin_scale"
+    )
+    val completedChapter = GameEngine.chapterNameForStage((completedStageNumber - 1).coerceAtLeast(0))
+    val nextChapter = GameEngine.chapterNameForStage(nextStageIndex)
+
+    CasualDialogShell(
+        title = "Etap $completedStageNumber ukończony!",
+        onDismiss = onContinue,
+        showCloseButton = false
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // 1-3 Złote Gwiazdki
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (i in 1..3) {
+                    val earned = i <= starsEarned
+                    val iconSize = if (i == 2) 42.dp else 34.dp
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = if (earned) CasualColors.GoldMain else Color(0x445D4037),
+                        modifier = Modifier
+                            .size(iconSize)
+                            .graphicsLayer {
+                                if (earned) {
+                                    scaleX = coinScale
+                                    scaleY = coinScale
+                                }
+                            }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "Etap $completedStageNumber: $completedChapter",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CasualColors.DarkWoodOutline,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Monety + Diamenty
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                        .border(1.8.dp, CasualColors.GoldMain, RoundedCornerShape(13.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.size(20.dp)) {
+                        CoinIllustration()
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CasualShadowText(
+                        text = "+$bonusCoins monet",
+                        color = CasualColors.GoldLight,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                if (gemsEarned > 0) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF1E4E79), Color(0xFF102A43))))
+                            .border(1.8.dp, Color(0xFF81D4FA), RoundedCornerShape(13.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.size(20.dp)) {
+                            GemIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val gemWord = if (gemsEarned == 1) "diament" else "diamenty"
+                        CasualShadowText(
+                            text = "+$gemsEarned $gemWord",
+                            color = Color(0xFFE0F7FA),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            if (bonusBooster != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFFF8E1))
+                        .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.size(26.dp)) {
+                        BoosterIconIllustration(boosterKey = bonusBooster.name)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Bonus 3★: +1 ${boosterDisplayName(bonusBooster)}!",
+                        color = CasualColors.DarkWoodOutline,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            if (carriedItemsCount > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFFE6F9E6))
+                        .border(1.2.dp, CasualColors.GreenMid, RoundedCornerShape(11.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Przeniesiono $carriedItemsCount najlepszych przedmiotów",
+                        color = Color(0xFF1B5E20),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Następny: Etap ${nextStageIndex + 1}/${GameEngine.TOTAL_STAGES}: $nextChapter (plansza ${nextBoardSize}×${nextBoardSize})!",
+                color = Color(0xFF5D4037),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            GlossyPillButton(
+                onClick = onContinue,
+                topColor = CasualColors.GreenTop,
+                bottomColor = CasualColors.GreenBottom,
+                modifier = Modifier.fillMaxWidth(0.75f)
+            ) {
+                CasualShadowText(text = "Następny etap", fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+private fun boosterDisplayName(type: BoosterType): String = when (type) {
+    BoosterType.SHOVEL -> "Łopatka"
+    BoosterType.WATERING_CAN -> "Konewka"
+    BoosterType.FERTILIZER -> "Nawóz"
+}
+
+@Composable
+fun ShopDialog(
+    theme: ThemeConfig,
+    boardState: BoardSaveState,
+    cozyProfile: CozyProfileState = CozyProfileState(),
+    feedbackMessage: String?,
+    initialTab: Int = 0,
+    onBuyWildCard: () -> Unit,
+    onBuyBooster: (BoosterType, Boolean) -> Unit,
+    onBuyX3Pack: () -> Unit,
+    onBuySupply: (level: Int, cost: Int) -> Unit,
+    onBuyUpgrade: (UpgradeType) -> Unit,
+    onBuyOrToggleDecoration: (String) -> Unit = {},
+    onDismiss: () -> Unit
+) {
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    val upgrades = boardState.shopUpgrades
+
+    CasualDialogShell(
+        title = "Sklep • ${theme.name}",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Box(modifier = Modifier.size(28.dp)) {
+                ShopIconIllustration()
+            }
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Pasek salda monet i diamentów + aktywnych rzutów x3
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(20.dp)) {
+                            CoinIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(5.dp))
+                        CasualShadowText(
+                            text = "${boardState.coins}",
+                            color = CasualColors.CoinTextCyan,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(20.dp)) {
+                            GemIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CasualShadowText(
+                            text = "${boardState.gems}",
+                            color = Color(0xFFE0F7FA),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                if (boardState.x3SpawnsLeft > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Color(0xFF9D174D))
+                            .border(1.dp, CasualColors.GoldLight, RoundedCornerShape(9.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        CasualShadowText(
+                            text = "Koszyk x3: ${boardState.x3SpawnsLeft}",
+                            color = CasualColors.GoldLight,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+            }
+
+            if (feedbackMessage != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFFFF3CD))
+                        .border(1.dp, CasualColors.AmberMid, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = feedbackMessage,
+                        color = CasualColors.DarkWoodOutline,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 3 kompaktowe zakładki: Wsparcie | Ulepszenia | Wystrój
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val tabs = listOf("Wsparcie", "Ulepszenia", "Wystrój")
+                tabs.forEachIndexed { index, label ->
+                    val active = selectedTab == index
+                    GlossyPillButton(
+                        onClick = { selectedTab = index },
+                        topColor = if (active) CasualColors.AmberTop else Color(0xFF8A6546),
+                        bottomColor = if (active) CasualColors.AmberBottom else Color(0xFF5D4029),
+                        borderColor = if (active) CasualColors.GoldLight else CasualColors.GoldDark,
+                        cornerRadius = 11.dp,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        CasualShadowText(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (active) Color.White else CasualColors.CreamDark
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 430.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (selectedTab == 0) {
+                    BoosterShopCard(
+                        title = "Łopatka",
+                        subtitle = "Odkopuje zablokowane pole lub usuwa przeszkodę",
+                        ownedCount = boardState.shovelBoosterCount,
+                        coinCost = GameEngine.PRICE_BOOSTER_SHOVEL_COINS,
+                        gemCost = GameEngine.PRICE_BOOSTER_SHOVEL_GEMS,
+                        coins = boardState.coins,
+                        gems = boardState.gems,
+                        iconBg = Color(0xFFFFF8E1),
+                        iconContent = { BoosterIconIllustration("SHOVEL") },
+                        onBuyCoins = { onBuyBooster(BoosterType.SHOVEL, false) },
+                        onBuyGems = { onBuyBooster(BoosterType.SHOVEL, true) }
+                    )
+
+                    BoosterShopCard(
+                        title = "Konewka",
+                        subtitle = "Czyści lód, chwasty i gąsienice oraz wyhoduje pędy",
+                        ownedCount = boardState.wateringBoosterCount,
+                        coinCost = GameEngine.PRICE_BOOSTER_WATERING_COINS,
+                        gemCost = GameEngine.PRICE_BOOSTER_WATERING_GEMS,
+                        coins = boardState.coins,
+                        gems = boardState.gems,
+                        iconBg = Color(0xFFE0F7FA),
+                        iconContent = { BoosterIconIllustration("WATERING_CAN") },
+                        onBuyCoins = { onBuyBooster(BoosterType.WATERING_CAN, false) },
+                        onBuyGems = { onBuyBooster(BoosterType.WATERING_CAN, true) }
+                    )
+
+                    BoosterShopCard(
+                        title = "Nawóz",
+                        subtitle = "Natychmiast podnosi dowolne warzywo o +1 poziom",
+                        ownedCount = boardState.fertilizerBoosterCount,
+                        coinCost = GameEngine.PRICE_BOOSTER_FERTILIZER_COINS,
+                        gemCost = GameEngine.PRICE_BOOSTER_FERTILIZER_GEMS,
+                        coins = boardState.coins,
+                        gems = boardState.gems,
+                        iconBg = Color(0xFFDCFCE7),
+                        iconContent = { BoosterIconIllustration("FERTILIZER") },
+                        onBuyCoins = { onBuyBooster(BoosterType.FERTILIZER, false) },
+                        onBuyGems = { onBuyBooster(BoosterType.FERTILIZER, true) }
+                    )
+
+                    ShopRowCard(
+                        title = "Karta WILD (Joker)",
+                        subtitle = "Łączy się z każdym warzywem na planszy (+1 poz.)",
+                        cost = GameEngine.PRICE_WILD_CARD,
+                        canAfford = boardState.coins >= GameEngine.PRICE_WILD_CARD,
+                        iconBg = Color(0xFFEDE9FE),
+                        iconContent = { ItemIllustration(artworkKey = "special_wild") },
+                        onClick = onBuyWildCard
+                    )
+
+                    ShopRowCard(
+                        title = "Super-Koszyk x3 (${GameEngine.X3_PACK_CHARGES} rzutów)",
+                        subtitle = "${GameEngine.X3_PACK_CHARGES} darmowych rzutów poziomu 3–4 z koszyka",
+                        cost = GameEngine.PRICE_X3_PACK,
+                        canAfford = boardState.coins >= GameEngine.PRICE_X3_PACK,
+                        iconBg = Color(0xFFFCE7F3),
+                        iconContent = { GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey) },
+                        onClick = onBuyX3Pack
+                    )
+
+                    val lvl3 = theme.itemForLevel(3)
+                    if (lvl3 != null) {
+                        ShopRowCard(
+                            title = "Świeża Dostawa (Poz. 3)",
+                            subtitle = "Dodaje „${lvl3.name}” na planszę lub do plecaka",
+                            cost = GameEngine.PRICE_SUPPLY_LVL3,
+                            canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL3,
+                            iconBg = theme.palette.tileOpenLight,
+                            iconContent = { ItemIllustration(artworkKey = lvl3.artworkKey) },
+                            onClick = { onBuySupply(3, GameEngine.PRICE_SUPPLY_LVL3) }
+                        )
+                    }
+
+                    val lvl4 = theme.itemForLevel(4)
+                    if (lvl4 != null && (boardState.highestDiscoveredLevel >= 4 || boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4)) {
+                        ShopRowCard(
+                            title = "Świeża Dostawa (Poz. 4)",
+                            subtitle = "Dodaje „${lvl4.name}” na planszę lub do plecaka",
+                            cost = GameEngine.PRICE_SUPPLY_LVL4,
+                            canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4,
+                            iconBg = theme.palette.tileOpenLight,
+                            iconContent = { ItemIllustration(artworkKey = lvl4.artworkKey) },
+                            onClick = { onBuySupply(4, GameEngine.PRICE_SUPPLY_LVL4) }
+                        )
+                    }
+                } else if (selectedTab == 1) {
+                    val backpackCost = GameEngine.upgradeCost(upgrades, UpgradeType.BACKPACK)
+                    val backpackSubtitle = if (backpackCost != null) {
+                        "Pojemność: ${upgrades.backpackCapacity} → ${upgrades.backpackCapacity + 2}"
+                    } else {
+                        "Maksymalna pojemność: ${upgrades.backpackCapacity} miejsc"
+                    }
+                    ShopRowCard(
+                        title = "Większy Plecak",
+                        subtitle = backpackSubtitle,
+                        badgeText = "Poz. ${upgrades.backpackLevel}/${GameEngine.BACKPACK_UPGRADE_COSTS.size}",
+                        cost = backpackCost,
+                        canAfford = backpackCost != null && boardState.coins >= backpackCost,
+                        disabledLabel = if (backpackCost == null) "MAKS" else null,
+                        iconBg = Color(0xFFDBEAFE),
+                        iconContent = { BackpackIllustration() },
+                        onClick = { onBuyUpgrade(UpgradeType.BACKPACK) }
+                    )
+
+                    val basketCost = GameEngine.upgradeCost(upgrades, UpgradeType.BASKET)
+                    ShopRowCard(
+                        title = "Lepszy Koszyk",
+                        subtitle = "Częstsze darmowe warzywa poz. 2 i 3",
+                        badgeText = "Poz. ${upgrades.basketLevel}/${GameEngine.BASKET_UPGRADE_COSTS.size}",
+                        cost = basketCost,
+                        canAfford = basketCost != null && boardState.coins >= basketCost,
+                        disabledLabel = if (basketCost == null) "MAKS" else null,
+                        iconBg = Color(0xFFDCFCE7),
+                        iconContent = { GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey) },
+                        onClick = { onBuyUpgrade(UpgradeType.BASKET) }
+                    )
+
+                    val pricingCost = GameEngine.upgradeCost(upgrades, UpgradeType.PRICING)
+                    ShopRowCard(
+                        title = "Lepszy Cennik",
+                        subtitle = "+20% więcej monet za każde połączenie i zamówienie",
+                        badgeText = "Poz. ${upgrades.pricingLevel}/${GameEngine.PRICING_UPGRADE_COSTS.size}",
+                        cost = pricingCost,
+                        canAfford = pricingCost != null && boardState.coins >= pricingCost,
+                        disabledLabel = if (pricingCost == null) "MAKS" else null,
+                        iconBg = Color(0xFFFEF3C7),
+                        iconContent = { CoinIllustration() },
+                        onClick = { onBuyUpgrade(UpgradeType.PRICING) }
+                    )
+
+                    val luckyCost = GameEngine.upgradeCost(upgrades, UpgradeType.LUCKY)
+                    val luckyTargetKey = theme.items.lastOrNull()?.artworkKey ?: "special_wild"
+                    ShopRowCard(
+                        title = "Szczęśliwy Zbiór",
+                        subtitle = "5% szansy na podwójny awans (+2 poz.) na poziom",
+                        badgeText = "Poz. ${upgrades.luckyMergeLevel}/${GameEngine.LUCKY_UPGRADE_COSTS.size}",
+                        cost = luckyCost,
+                        canAfford = luckyCost != null && boardState.coins >= luckyCost,
+                        disabledLabel = if (luckyCost == null) "MAKS" else null,
+                        iconBg = Color(0xFFFDE68A),
+                        iconContent = { ItemIllustration(artworkKey = luckyTargetKey) },
+                        onClick = { onBuyUpgrade(UpgradeType.LUCKY) }
+                    )
+                } else {
+                    CozyCatalog.decorations.forEach { decor ->
+                        val isOwned = decor.id in cozyProfile.ownedDecorations
+                        val isActive = decor.id in cozyProfile.activeDecorations
+                        ShopRowCard(
+                            title = decor.name,
+                            subtitle = decor.description,
+                            cost = if (isOwned) null else decor.cost,
+                            canAfford = isOwned || boardState.coins >= decor.cost,
+                            disabledLabel = when {
+                                isOwned && isActive -> "Widoczne ✓"
+                                isOwned -> "Ukryte"
+                                else -> null
+                            },
+                            buttonTopColor = when {
+                                !isOwned || isActive -> CasualColors.GreenTop
+                                else -> Color(0xFF8A6546)
+                            },
+                            buttonBottomColor = when {
+                                !isOwned || isActive -> CasualColors.GreenBottom
+                                else -> Color(0xFF5D4029)
+                            },
+                            buttonEnabledOverride = if (isOwned) true else null,
+                            iconBg = Color(0xFFFFF8E1),
+                            iconContent = { DecorationIconIllustration(decorId = decor.id) },
+                            onClick = { onBuyOrToggleDecoration(decor.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoosterShopCard(
+    title: String,
+    subtitle: String,
+    ownedCount: Int,
+    coinCost: Int,
+    gemCost: Int,
+    coins: Int,
+    gems: Int,
+    iconBg: Color,
+    iconContent: @Composable () -> Unit,
+    onBuyCoins: () -> Unit,
+    onBuyGems: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.3.dp, CasualColors.GoldMain, RoundedCornerShape(14.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg)
+                    .border(1.2.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                    .padding(5.dp)
+            ) {
+                iconContent()
+            }
+
+            Spacer(modifier = Modifier.width(9.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.DarkWoodOutline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(CasualColors.WoodDark)
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "Masz: $ownedCount",
+                            color = CasualColors.GoldLight,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF6D4C41),
+                    lineHeight = 13.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GlossyPillButton(
+                    onClick = onBuyCoins,
+                    enabled = coins >= coinCost,
+                    topColor = CasualColors.GreenTop,
+                    bottomColor = CasualColors.GreenBottom,
+                    borderColor = CasualColors.GoldLight,
+                    cornerRadius = 9.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(12.dp)) {
+                            CoinIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(3.dp))
+                        CasualShadowText(text = "$coinCost", fontSize = 10.5.sp)
+                    }
+                }
+                GlossyPillButton(
+                    onClick = onBuyGems,
+                    enabled = gems >= gemCost,
+                    topColor = CasualColors.BlueTop,
+                    bottomColor = CasualColors.BlueBottom,
+                    borderColor = Color(0xFFB3E5FC),
+                    cornerRadius = 9.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(12.dp)) {
+                            GemIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(3.dp))
+                        CasualShadowText(text = "$gemCost", fontSize = 10.5.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShopRowCard(
+    title: String,
+    subtitle: String,
+    cost: Int?,
+    canAfford: Boolean,
+    iconBg: Color,
+    iconContent: @Composable () -> Unit,
+    badgeText: String? = null,
+    disabledLabel: String? = null,
+    buttonTopColor: Color = CasualColors.GreenTop,
+    buttonBottomColor: Color = CasualColors.GreenBottom,
+    buttonEnabledOverride: Boolean? = null,
+    onClick: () -> Unit
+) {
+    val isButtonEnabled = buttonEnabledOverride ?: (canAfford && cost != null)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.3.dp,
+                color = if (canAfford) CasualColors.GoldMain else CasualColors.WoodMedium.copy(alpha = 0.28f),
+                shape = RoundedCornerShape(14.dp)
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg)
+                    .border(1.2.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                    .padding(5.dp)
+            ) {
+                iconContent()
+            }
+
+            Spacer(modifier = Modifier.width(9.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.DarkWoodOutline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (badgeText != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(CasualColors.WoodDark)
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                color = CasualColors.GoldLight,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF6D4C41),
+                    lineHeight = 13.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            GlossyPillButton(
+                onClick = onClick,
+                enabled = isButtonEnabled,
+                topColor = buttonTopColor,
+                bottomColor = buttonBottomColor,
+                borderColor = CasualColors.GoldLight,
+                cornerRadius = 11.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+                if (disabledLabel != null || cost == null) {
+                    CasualShadowText(
+                        text = disabledLabel ?: "MAKS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(13.dp)) {
+                            CoinIllustration()
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CasualShadowText(
+                            text = "$cost",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AchievementsDialog(
+    cozyProfile: CozyProfileState,
+    onClaimAchievement: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val unlocked = cozyProfile.unlockedAchievements
+    val claimed = cozyProfile.claimedAchievements
+
+    CasualDialogShell(
+        title = "Album Kolekcji",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Box(modifier = Modifier.size(26.dp)) {
+                TrophyIconIllustration()
+            }
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Pasek postępu odblokowań
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CasualShadowText(
+                    text = "Odblokowano: ${unlocked.size}/${CozyCatalog.achievements.size}",
+                    color = CasualColors.GoldLight,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 430.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CozyCatalog.achievements.forEach { ach ->
+                    val isUnlocked = ach.id in unlocked
+                    val isClaimed = ach.id in claimed
+                    val isClaimable = isUnlocked && !isClaimed
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = when {
+                            isClaimable -> Color(0xFFECFDF5)
+                            isClaimed -> Color(0xFFFFFBEB)
+                            else -> Color(0xFFF5ECE0)
+                        },
+                        shadowElevation = if (isClaimable) 4.dp else 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (isClaimable) 2.dp else 1.2.dp,
+                                color = when {
+                                    isClaimable -> CasualColors.GreenMid
+                                    isClaimed -> CasualColors.GoldMain
+                                    else -> CasualColors.WoodMedium.copy(alpha = 0.30f)
+                                },
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = ach.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CasualColors.DarkWoodOutline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = ach.description,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF5D4037),
+                                    lineHeight = 14.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                                // Chip nagrody
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFFFFF3CD))
+                                        .border(1.dp, CasualColors.GoldMain, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (ach.rewardType == AchievementRewardType.COINS) {
+                                        Box(modifier = Modifier.size(12.dp)) {
+                                            CoinIllustration()
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "+${ach.rewardCoins} monet",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = CasualColors.DarkWoodOutline
+                                        )
+                                    } else {
+                                        Box(modifier = Modifier.size(12.dp)) {
+                                            ItemIllustration(artworkKey = "special_wild")
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Karta WILD",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF5B21B6)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            when {
+                                isClaimable -> {
+                                    GlossyPillButton(
+                                        onClick = { onClaimAchievement(ach.id) },
+                                        topColor = CasualColors.GreenTop,
+                                        bottomColor = CasualColors.GreenBottom,
+                                        borderColor = CasualColors.GoldLight,
+                                        cornerRadius = 11.dp,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                    ) {
+                                        CasualShadowText(
+                                            text = "Odbierz!",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                                isClaimed -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFFDCFCE7))
+                                            .border(1.2.dp, CasualColors.GreenMid, RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Odebrano ✓",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF166534)
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFFE7D3B1))
+                                            .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Zablokowane",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF7B5A3E)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BubbleOfferDialog(
+    theme: ThemeConfig,
+    bubbleLevel: Int,
+    movesLeft: Int,
+    coins: Int,
+    onBuyBubble: () -> Unit,
+    onPopFree: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val item = theme.itemForLevel(bubbleLevel) ?: return
+    val buyCost = GameEngine.bubbleBuyCost(bubbleLevel)
+    val canAfford = coins >= buyCost
+
+    CasualDialogShell(
+        title = "Magiczna Bańka",
+        onDismiss = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(96.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(modifier = Modifier.fillMaxWidth(0.76f).aspectRatio(1f)) {
+                    ItemIllustration(artworkKey = item.artworkKey)
+                }
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val r = size.minDimension * 0.48f
+                    val c = Offset(size.width * 0.5f, size.height * 0.5f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x26FFFFFF),
+                                Color(0x4580DEEA),
+                                Color(0x55F48FB1),
+                                Color(0x8CE0F7FA)
+                            ),
+                            center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
+                            radius = (r * 1.25f).coerceAtLeast(1f)
+                        ),
+                        radius = r,
+                        center = c
+                    )
+                    drawCircle(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color(0xEEFFFFFF), Color(0xCC67E8F9), Color(0xCCF48FB1))
+                        ),
+                        radius = r,
+                        center = c,
+                        style = Stroke(width = 3.5f)
+                    )
+                    drawArc(
+                        color = Color(0xDDFFFFFF),
+                        startAngle = 205f,
+                        sweepAngle = 72f,
+                        useCenter = false,
+                        topLeft = Offset(c.x - r * 0.74f, c.y - r * 0.74f),
+                        size = Size(r * 1.48f, r * 1.48f),
+                        style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+                    )
+                    drawCircle(
+                        color = Color(0xCCFFFFFF),
+                        radius = r * 0.11f,
+                        center = Offset(c.x + r * 0.42f, c.y + r * 0.38f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "${item.name} • Poziom ${item.level}",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CasualColors.DarkWoodOutline,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFE0F7FA))
+                    .border(1.2.dp, Color(0xFF0891B2), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Pozostałe ruchy: $movesLeft",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0E7490)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            GlossyPillButton(
+                onClick = onBuyBubble,
+                enabled = canAfford,
+                topColor = CasualColors.GreenTop,
+                bottomColor = CasualColors.GreenBottom,
+                borderColor = CasualColors.GoldLight,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(16.dp)) {
+                        CoinIllustration()
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CasualShadowText(
+                        text = "Zatrzymaj ($buyCost monet)",
+                        fontSize = 13.5.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            GlossyPillButton(
+                onClick = onPopFree,
+                topColor = CasualColors.AmberTop,
+                bottomColor = CasualColors.AmberBottom,
+                borderColor = CasualColors.GoldLight,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CasualShadowText(
+                    text = "Przebij za darmo (+${GameEngine.BUBBLE_FREE_POP_COINS} monet)",
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LoveNoteDialog(
+    noteText: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .widthIn(max = 400.dp)
+                .shadow(18.dp, RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(Color(0xFF4A1228))
+                .padding(2.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFD1DC), Color(0xFFFF80AB), Color(0xFFF48FB1))))
+                .padding(2.5.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF880E4F), Color(0xFF5D1230))))
+                .padding(8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFF5F8), Color(0xFFFFE4EC))))
+                    .border(1.5.dp, Color(0xFFF48FB1), RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF4A1228))
+                        .padding(1.5.dp)
+                        .clip(RoundedCornerShape(12.5.dp))
+                        .background(Color(0xFFFF80AB))
+                        .padding(1.5.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFAD1457), Color(0xFF6A0F39)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CasualShadowText(
+                        text = "Wyjątkowa wiadomość ❤️",
+                        color = Color(0xFFFFF5F8),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFE4EC))
+                        .border(2.5.dp, Color(0xFFFF80AB), CircleShape)
+                        .padding(4.dp)
+                ) {
+                    CustomerAvatarIllustration(avatarKey = "cust_love")
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFFFBF4),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.5.dp, Color(0xFFF48FB1), RoundedCornerShape(14.dp))
+                ) {
+                    Text(
+                        text = "„$noteText”",
+                        fontSize = 13.5.sp,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A1228),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFF80AB), Color(0xFFEC407A))))
+                        .border(1.2.dp, CasualColors.GoldLight, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    CasualShadowText(
+                        text = "Bonus ×2 monet + darmowy rzut x3!",
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                GlossyPillButton(
+                    onClick = onDismiss,
+                    topColor = Color(0xFFEC407A),
+                    bottomColor = Color(0xFFAD1457),
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.fillMaxWidth(0.75f)
+                ) {
+                    CasualShadowText(text = "Dziękuję! ❤️", fontSize = 14.5.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun wheelPrizeSliceLabel(prize: WheelPrizeType): String = when (prize) {
+    WheelPrizeType.COINS_100 -> "100🪙"
+    WheelPrizeType.ENERGY_25 -> "25⚡"
+    WheelPrizeType.GEMS_3 -> "3💎"
+    WheelPrizeType.BOOSTER_SHOVEL -> "Łopatka"
+    WheelPrizeType.BOOSTER_WATERING -> "Konewka"
+    WheelPrizeType.BOOSTER_FERTILIZER -> "Nawóz"
+    WheelPrizeType.WILD_CARD -> "WILD"
+    WheelPrizeType.COINS_250_JACKPOT -> "250🪙!"
+}
+
+private fun wheelPrizeResultDescription(prize: WheelPrizeType): String = when (prize) {
+    WheelPrizeType.COINS_100 -> "+100 monet!"
+    WheelPrizeType.ENERGY_25 -> "+25 Energii!"
+    WheelPrizeType.GEMS_3 -> "+3 diamenty!"
+    WheelPrizeType.BOOSTER_SHOVEL -> "+1 Łopatka!"
+    WheelPrizeType.BOOSTER_WATERING -> "+1 Konewka!"
+    WheelPrizeType.BOOSTER_FERTILIZER -> "+1 Nawóz!"
+    WheelPrizeType.WILD_CARD -> "Karta WILD!"
+    WheelPrizeType.COINS_250_JACKPOT -> "JACKPOT! +250 monet!"
+}
+
+@Composable
+fun WheelOfFortuneDialog(
+    coins: Int,
+    gems: Int,
+    freeWheelSpins: Int,
+    lastPrize: WheelPrizeType?,
+    lastSliceIndex: Int?,
+    spinNonce: Long,
+    onSpinFree: () -> Unit,
+    onSpinCoins: () -> Unit,
+    onSpinGems: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val wheelRotation = remember { Animatable(0f) }
+    var isSpinning by remember { mutableStateOf(false) }
+    var settledPrize by remember { mutableStateOf<WheelPrizeType?>(null) }
+
+    LaunchedEffect(spinNonce) {
+        if (spinNonce > 0L && lastSliceIndex != null) {
+            isSpinning = true
+            settledPrize = null
+            val targetMod = (360f - (lastSliceIndex * 45f + 22.5f)).mod(360f)
+            val currentMod = wheelRotation.value.mod(360f)
+            val delta = (targetMod - currentMod).mod(360f)
+            val targetAngle = wheelRotation.value + 5f * 360f + delta
+            try {
+                wheelRotation.animateTo(
+                    targetValue = targetAngle,
+                    animationSpec = tween(
+                        durationMillis = 3000,
+                        easing = CubicBezierEasing(0.12f, 0.85f, 0.22f, 1f)
+                    )
+                )
+            } finally {
+                isSpinning = false
+                settledPrize = lastPrize
+            }
+        }
+    }
+
+    val textMeasurer = rememberTextMeasurer()
+    val sliceColors = remember {
+        listOf(
+            Color(0xFFFF5252),
+            Color(0xFFFFB300),
+            Color(0xFF4CAF50),
+            Color(0xFF29B6F6),
+            Color(0xFFAB47BC),
+            Color(0xFFFF7043),
+            Color(0xFF26C6DA),
+            Color(0xFFEC407A)
+        )
+    }
+    val sliceLabels = remember { WheelPrizeType.entries.map { wheelPrizeSliceLabel(it) } }
+    val labelLayouts = remember(textMeasurer) {
+        sliceLabels.map { label ->
+            textMeasurer.measure(
+                text = label,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    shadow = Shadow(
+                        color = Color(0xDD271003),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 3f
+                    )
+                )
+            )
+        }
+    }
+
+    CasualDialogShell(
+        title = "Koło Fortuny",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Box(modifier = Modifier.size(26.dp)) {
+                FortuneWheelIconIllustration()
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(226.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(222.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val center = Offset(w * 0.50f, h * 0.53f)
+                    val outerR = w * 0.43f
+                    val innerR = outerR * 0.84f
+                    val rimWidth = outerR - innerR
+                    val outline = CasualColors.DarkWoodOutline
+
+                    drawOval(
+                        color = Color(0x2E3B1D0A),
+                        topLeft = Offset(w * 0.14f, h * 0.88f),
+                        size = Size(w * 0.72f, h * 0.10f)
+                    )
+
+                    rotate(degrees = wheelRotation.value, pivot = center) {
+                        val arcTopLeft = Offset(center.x - innerR, center.y - innerR)
+                        val arcSize = Size(innerR * 2f, innerR * 2f)
+
+                        for (i in 0 until 8) {
+                            val startDeg = -90f + i * 45f
+                            drawArc(
+                                color = sliceColors[i],
+                                startAngle = startDeg,
+                                sweepAngle = 45f,
+                                useCenter = true,
+                                topLeft = arcTopLeft,
+                                size = arcSize
+                            )
+                        }
+
+                        for (i in 0 until 8) {
+                            val rad = ((-90f + i * 45f) * PI / 180.0).toFloat()
+                            drawLine(
+                                color = outline,
+                                start = center,
+                                end = Offset(center.x + cos(rad) * innerR, center.y + sin(rad) * innerR),
+                                strokeWidth = 2.6f
+                            )
+                        }
+
+                        for (i in 0 until 8) {
+                            val sliceRotDeg = i * 45f + 22.5f
+                            val layout = labelLayouts[i]
+                            rotate(degrees = sliceRotDeg, pivot = center) {
+                                drawText(
+                                    textLayoutResult = layout,
+                                    topLeft = Offset(
+                                        x = center.x - layout.size.width * 0.5f,
+                                        y = center.y - innerR * 0.67f - layout.size.height * 0.5f
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    // Złota obręcz koła + lampki
+                    drawCircle(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFB45309)),
+                            start = Offset(center.x - outerR, center.y - outerR),
+                            end = Offset(center.x + outerR, center.y + outerR)
+                        ),
+                        radius = (outerR + innerR) * 0.5f,
+                        center = center,
+                        style = Stroke(width = rimWidth)
+                    )
+                    drawCircle(outline, radius = outerR, center = center, style = Stroke(3.2f))
+                    drawCircle(outline, radius = innerR, center = center, style = Stroke(2.4f))
+
+                    val dotOrbit = (outerR + innerR) * 0.5f
+                    for (i in 0 until 8) {
+                        val rad = ((i * 45f + 22.5f) * PI / 180.0).toFloat()
+                        drawCircle(
+                            color = Color(0xFFFFFDE7),
+                            radius = rimWidth * 0.25f,
+                            center = Offset(center.x + cos(rad) * dotOrbit, center.y + sin(rad) * dotOrbit)
+                        )
+                    }
+
+                    // Środkowa piasta
+                    val hubR = w * 0.105f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFFFF9C4), Color(0xFFFFCA28), Color(0xFFD97706)),
+                            center = Offset(center.x - hubR * 0.25f, center.y - hubR * 0.25f),
+                            radius = hubR * 1.3f
+                        ),
+                        radius = hubR,
+                        center = center
+                    )
+                    drawCircle(outline, radius = hubR, center = center, style = Stroke(2.8f))
+
+                    // Czerwono-złoty wskaźnik u góry na godzinie 12
+                    val pointer = Path().apply {
+                        moveTo(w * 0.43f, h * 0.03f)
+                        lineTo(w * 0.57f, h * 0.03f)
+                        lineTo(w * 0.50f, h * 0.155f)
+                        close()
+                    }
+                    drawPath(
+                        pointer,
+                        brush = Brush.verticalGradient(listOf(Color(0xFFFF8A80), Color(0xFFE53935), Color(0xFFB71C1C)))
+                    )
+                    drawPath(pointer, color = outline, style = Stroke(2.8f, join = StrokeJoin.Round))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (!isSpinning && settledPrize != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(CasualColors.GreenTop, CasualColors.GreenBottom)))
+                        .border(1.5.dp, CasualColors.GoldLight, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CasualShadowText(
+                        text = "Wygrana: ${wheelPrizeResultDescription(settledPrize!!)}",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            } else if (isSpinning) {
+                Text(
+                    text = "Koło się kręci...",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CasualColors.WoodDark
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                Text(
+                    text = "Zakręć i wygraj monety, energię, diamenty lub boostery!",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF5D4037),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (freeWheelSpins > 0) {
+                GlossyPillButton(
+                    onClick = onSpinFree,
+                    enabled = !isSpinning,
+                    topColor = CasualColors.GreenTop,
+                    bottomColor = CasualColors.GreenBottom,
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    CasualShadowText(
+                        text = "Zakręć za darmo ($freeWheelSpins)",
+                        fontSize = 14.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlossyPillButton(
+                    onClick = onSpinCoins,
+                    enabled = !isSpinning && coins >= GameEngine.WHEEL_COIN_COST,
+                    topColor = CasualColors.AmberTop,
+                    bottomColor = CasualColors.AmberBottom,
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CasualShadowText(
+                        text = "Zakręć (${GameEngine.WHEEL_COIN_COST} 🪙)",
+                        fontSize = 12.sp
+                    )
+                }
+
+                GlossyPillButton(
+                    onClick = onSpinGems,
+                    enabled = !isSpinning && gems >= GameEngine.WHEEL_GEM_COST,
+                    topColor = CasualColors.BlueTop,
+                    bottomColor = CasualColors.BlueBottom,
+                    borderColor = Color(0xFFB3E5FC),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CasualShadowText(
+                        text = "Zakręć (${GameEngine.WHEEL_GEM_COST} 💎)",
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EnergyRefillDialog(
+    energy: Int,
+    maxEnergy: Int,
+    coins: Int,
+    gems: Int,
+    freeWheelSpins: Int,
+    onRefillCoins: () -> Unit,
+    onRefillGems: () -> Unit,
+    onOpenWheel: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val fillFraction = (energy.toFloat() / maxEnergy.coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    CasualDialogShell(
+        title = "Energia",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Box(modifier = Modifier.size(26.dp)) {
+                EnergyBoltIllustration()
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0xFFFFFDE7), Color(0xFFFFE082), Color(0xFFFFB300))
+                        )
+                    )
+                    .border(2.dp, CasualColors.DarkWoodOutline, CircleShape)
+                    .padding(12.dp)
+            ) {
+                EnergyBoltIllustration()
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Energia: $energy/$maxEnergy (regeneruje się +1 co 20s offline)",
+                color = CasualColors.DarkWoodOutline,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF4A2511))
+                    .border(1.2.dp, CasualColors.GoldMain, RoundedCornerShape(6.dp))
+            ) {
+                if (fillFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fillFraction)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(CasualColors.AmberTop, CasualColors.GoldLight)
+                                )
+                            )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (freeWheelSpins > 0) {
+                GlossyPillButton(
+                    onClick = onOpenWheel,
+                    topColor = Color(0xFFA855F7),
+                    bottomColor = Color(0xFF5B21B6),
+                    borderColor = CasualColors.GoldLight,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    CasualShadowText(
+                        text = "Odbierz z Koła Fortuny!",
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            GlossyPillButton(
+                onClick = onRefillCoins,
+                enabled = coins >= GameEngine.ENERGY_REFILL_COINS_COST && energy < maxEnergy,
+                topColor = CasualColors.GreenTop,
+                bottomColor = CasualColors.GreenBottom,
+                borderColor = CasualColors.GoldLight,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(16.dp)) {
+                        CoinIllustration()
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CasualShadowText(
+                        text = "+25 Energii za ${GameEngine.ENERGY_REFILL_COINS_COST} monet",
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            GlossyPillButton(
+                onClick = onRefillGems,
+                enabled = gems >= GameEngine.ENERGY_REFILL_GEMS_COST && energy < 100,
+                topColor = CasualColors.BlueTop,
+                bottomColor = CasualColors.BlueBottom,
+                borderColor = Color(0xFFB3E5FC),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(16.dp)) {
+                        GemIllustration()
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CasualShadowText(
+                        text = "Pełna Energia (+50) za ${GameEngine.ENERGY_REFILL_GEMS_COST} diamenty",
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+        }
+    }
+}

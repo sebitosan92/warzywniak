@@ -321,6 +321,180 @@ fun ShoppingCartWatermark(
 }
 
 @Composable
+fun ThemeTileWatermark(
+    themeId: String,
+    modifier: Modifier = Modifier,
+    tint: Color = Color(0x285C3A21)
+) {
+    when {
+        themeId == "warzywniak" -> ShoppingCartWatermark(color = tint, modifier = modifier)
+        themeId == "kwiaciarnia" || themeId.startsWith("kwiaciarnia") ->
+            FlowerTileWatermark(color = tint, modifier = modifier)
+        themeId == "kawiarnia" || themeId.contains("kawiarnia") ->
+            KittyPawTileWatermark(color = tint, modifier = modifier)
+        themeId == "swiateczny" || themeId.startsWith("swiateczn") ->
+            SnowflakeTileWatermark(color = tint, modifier = modifier)
+        else -> ShoppingCartWatermark(color = tint, modifier = modifier)
+    }
+}
+
+@Composable
+private fun FlowerTileWatermark(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val dim = size.minDimension
+        val sw = (dim * 0.058f).coerceAtLeast(1.6f)
+        val cx = w * 0.50f
+        val cy = h * 0.48f
+
+        // 5 delikatnych płatków róży/kwiatu
+        val petalDist = dim * 0.19f
+        val petalR = dim * 0.14f
+        for (i in 0 until 5) {
+            val angle = ((-90.0 + i * 72.0) * Math.PI / 180.0).toFloat()
+            val px = cx + petalDist * cos(angle)
+            val py = cy + petalDist * sin(angle)
+            drawCircle(
+                color = color,
+                radius = petalR,
+                center = Offset(px, py),
+                style = Stroke(width = sw)
+            )
+        }
+
+        // Środek kwiatu
+        drawCircle(
+            color = color,
+            radius = dim * 0.105f,
+            center = Offset(cx, cy),
+            style = Stroke(width = sw)
+        )
+        drawCircle(
+            color = color,
+            radius = dim * 0.045f,
+            center = Offset(cx, cy)
+        )
+
+        // Mała łodyżka i listek u dołu
+        drawLine(
+            color = color,
+            start = Offset(cx, cy + dim * 0.25f),
+            end = Offset(cx, h * 0.88f),
+            strokeWidth = sw * 0.9f,
+            cap = StrokeCap.Round
+        )
+        val leafPath = Path().apply {
+            moveTo(cx, h * 0.80f)
+            quadraticTo(cx + dim * 0.18f, h * 0.72f, cx + dim * 0.20f, h * 0.82f)
+            quadraticTo(cx + dim * 0.10f, h * 0.86f, cx, h * 0.80f)
+            close()
+        }
+        drawPath(leafPath, color = color, style = Stroke(width = sw * 0.8f, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun KittyPawTileWatermark(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val dim = size.minDimension
+        val sw = (dim * 0.058f).coerceAtLeast(1.6f)
+
+        // Główna poduszeczka łapki (zaokrąglony kształt serca/trapezu)
+        val padPath = Path().apply {
+            moveTo(w * 0.30f, h * 0.68f)
+            cubicTo(w * 0.27f, h * 0.54f, w * 0.40f, h * 0.47f, w * 0.50f, h * 0.47f)
+            cubicTo(w * 0.60f, h * 0.47f, w * 0.73f, h * 0.54f, w * 0.70f, h * 0.68f)
+            cubicTo(w * 0.68f, h * 0.79f, w * 0.58f, h * 0.81f, w * 0.50f, h * 0.78f)
+            cubicTo(w * 0.42f, h * 0.81f, w * 0.32f, h * 0.79f, w * 0.30f, h * 0.68f)
+            close()
+        }
+        drawPath(padPath, color = color, style = Stroke(width = sw, join = StrokeJoin.Round))
+
+        // 4 małe opuszki palców u góry
+        val toes = listOf(
+            Offset(w * 0.25f, h * 0.42f) to -18f,
+            Offset(w * 0.41f, h * 0.29f) to -6f,
+            Offset(w * 0.59f, h * 0.29f) to 6f,
+            Offset(w * 0.75f, h * 0.42f) to 18f
+        )
+        val toeW = dim * 0.13f
+        val toeH = dim * 0.17f
+        toes.forEach { (center, angleDeg) ->
+            rotate(angleDeg, pivot = center) {
+                drawOval(
+                    color = color,
+                    topLeft = Offset(center.x - toeW * 0.5f, center.y - toeH * 0.5f),
+                    size = Size(toeW, toeH),
+                    style = Stroke(width = sw * 0.9f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SnowflakeTileWatermark(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val dim = size.minDimension
+        val sw = (dim * 0.056f).coerceAtLeast(1.6f)
+        val center = Offset(w * 0.50f, h * 0.50f)
+        val armLen = dim * 0.37f
+
+        for (i in 0 until 6) {
+            val angle = (i * 60.0 * Math.PI / 180.0).toFloat()
+            val cosA = cos(angle)
+            val sinA = sin(angle)
+            val tip = Offset(center.x + armLen * cosA, center.y + armLen * sinA)
+            drawLine(color = color, start = center, end = tip, strokeWidth = sw, cap = StrokeCap.Round)
+
+            // Boczne gałązki płatka śniegu w 2/3 długości ramienia
+            val branchOrigin = Offset(
+                center.x + armLen * 0.60f * cosA,
+                center.y + armLen * 0.60f * sinA
+            )
+            val twigLen = armLen * 0.30f
+            val leftA = angle - (45.0 * Math.PI / 180.0).toFloat()
+            val rightA = angle + (45.0 * Math.PI / 180.0).toFloat()
+            drawLine(
+                color = color,
+                start = branchOrigin,
+                end = Offset(branchOrigin.x + twigLen * cos(leftA), branchOrigin.y + twigLen * sin(leftA)),
+                strokeWidth = sw * 0.85f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = branchOrigin,
+                end = Offset(branchOrigin.x + twigLen * cos(rightA), branchOrigin.y + twigLen * sin(rightA)),
+                strokeWidth = sw * 0.85f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        drawCircle(
+            color = color,
+            radius = dim * 0.09f,
+            center = center,
+            style = Stroke(width = sw * 0.85f)
+        )
+    }
+}
+
+@Composable
 fun ShopIconIllustration(
     modifier: Modifier = Modifier
 ) {

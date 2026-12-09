@@ -271,7 +271,7 @@ class GameEngineTest {
             val expectedSize = when (stage) {
                 in 0..4 -> 6
                 in 5..11 -> 7
-                in 12..34 -> 8
+                in 12..29 -> 8
                 else -> 9
             }
             assertEquals(expectedSize, GameEngine.boardSizeForStage(stage))
@@ -506,7 +506,8 @@ class GameEngineTest {
         assertTrue(4 in openItemsInStage1)
 
         // Overflow test: Stage 1 (12 OPEN) -> Stage 2 (10 OPEN: 2 starter + 2 obstacles + 6 empty -> keeps 2 empty -> max 4 carried)
-        // Put 7 high-value items on Stage 1 unobstructed OPEN cells so 3 overflow and are sold
+        // stage1Ready has 7 high-value items on board and 2 items in backpack (3 free backpack slots).
+        // 4 items go onto the board, and the 3 overflow items spill safely into backpack!
         val stage1CleanOpen = (0 until claim1.newState.cellCount).filter {
             claim1.newState.tileStates[it] == TileState.OPEN &&
                 claim1.newState.tileObstacles[it] == TileObstacle.NONE
@@ -524,10 +525,21 @@ class GameEngineTest {
         val claim2 = GameEngine.claimStageReward(stage1Ready, warzywniak, Random(2))!!
         assertEquals(2, claim2.completedStageNumber)
         assertEquals(4, claim2.carriedItemsCount)
+        assertEquals(listOf(5, 7, 5, 3, 2), claim2.newState.backpack)
+        assertEquals(GameEngine.stageBonusCoinsFor(1), claim2.bonusCoins)
+        assertEquals(100 + GameEngine.stageBonusCoinsFor(1), claim2.newState.coins)
+        assertEquals(claim2.starsEarned, claim2.newState.stageStars[2])
+
+        // When backpack is already FULL, overflow converts to salvage coins
+        val fullBackpackOverflowReady = stage1Ready.copy(
+            backpack = listOf(1, 2, 3, 4, 5),
+            coins = 100
+        )
+        val claim2FullBackpack = GameEngine.claimStageReward(fullBackpackOverflowReady, warzywniak, Random(2))!!
         // Unplaced items: 5, 3, 2 -> (5 + 3 + 2) * 4 = 40 coins
         val expectedBonus = GameEngine.stageBonusCoinsFor(1) + 40
-        assertEquals(expectedBonus, claim2.bonusCoins)
-        assertEquals(100 + expectedBonus, claim2.newState.coins)
+        assertEquals(expectedBonus, claim2FullBackpack.bonusCoins)
+        assertEquals(100 + expectedBonus, claim2FullBackpack.newState.coins)
 
         val openInStage2 = (0 until claim2.newState.cellCount).filter { claim2.newState.tileStates[it] == TileState.OPEN }
         assertEquals(2, openInStage2.count { GameEngine.isEmptyOpenCell(claim2.newState, it) })
@@ -818,6 +830,7 @@ class GameEngineTest {
         val afterDelete = GameEngine.deleteItem(noPairState, openIndices[0])
         assertNull(afterDelete.grid[openIndices[0]])
         assertFalse(GameEngine.isBoardFull(afterDelete))
+        assertEquals(noPairState.coins + 8, afterDelete.coins) // level 4 -> max(2, 4*2) = 8 salvage coins
     }
 
     @Test
@@ -1717,5 +1730,117 @@ class GameEngineTest {
             random = Random(wildSeed)
         )!!
         assertEquals(10 + GameEngine.PRICE_WILD_CARD, wildCoinFallback.newState.coins)
+    }
+
+    @Test
+    fun v11BalanceEnergyRegenNoOpX2YieldWheelCostOrdersAndLoveNotesWork() {
+        // 1. WHEEL_COIN_COST is 75
+        assertEquals(75, GameEngine.WHEEL_COIN_COST)
+        val base = GameEngine.createInitialBoardState(warzywniak, tutorialAlreadyDone = true)
+        assertNull(GameEngine.spinWheel(base.copy(coins = 74), payWithCoins = true))
+        assertNotNull(GameEngine.spinWheel(base.copy(coins = 75), payWithCoins = true, random = Random(1)))
+
+        // 2. syncOfflineEnergyAndDaily does not mutate full energy state on same day
+        val fullAtZeroTs = base.copy(energy = base.maxEnergy, lastEnergyTimestampMs = 0L, dailyEpochDay = 200L)
+        val syncedSame = GameEngine.syncOfflineEnergyAndDaily(fullAtZeroTs, nowEpochMs = 99_999_999L, currentEpochDay = 200L)
+        assertTrue(syncedSame === fullAtZeroTs)
+
+        // When dropping from full energy, timestamp initializes to nowEpochMs; refilling to full resets it to 0L
+        val drained = GameEngine.spawnFromGenerator(fullAtZeroTs, warzywniak, Random(5), nowEpochMs = 5_000_000L) as SpawnOutcome.Spawned
+        assertEquals(5_000_000L, drained.newState.lastEnergyTimestampMs)
+        val refilledFull = GameEngine.refillEnergyWithCoins(drained.newState.copy(energy = 40, coins = 100))!!
+        assertEquals(50, refilledFull.energy)
+        assertEquals(0L, refilledFull.lastEnergyTimestampMs)
+
+        // 3. x2 multiplier yields strictly more Level-1 equivalent per energy than x1 for every basketLevel 0..4
+        val stage8 = GameEngine.buildStageLayout(12, warzywniak)
+        for (basketLvl in 0..4) {
+            val baseX1 = GameEngine.createInitialBoardState(warzywniak, tutorialAlreadyDone = true).copy(
+                boardSize = stage8.boardSize,
+                grid = List(stage8.boardSize * stage8.boardSize) { null },
+                tileStates = List(stage8.boardSize * stage8.boardSize) { TileState.OPEN },
+                tileTreasures = stage8.tileTreasures,
+                tileObstacles = List(stage8.boardSize * stage8.boardSize) { TileObstacle.NONE },
+                highestDiscoveredLevel = 5,
+                shopUpgrades = ShopUpgrades(basketLevel = basketLvl),
+                energy = 100,
+                maxEnergy = 100,
+                coins = 5000,
+                spawnMultiplier = 1
+            )
+            val baseX2 = baseX1.copy(spawnMultiplier = 2)
+            var totalL1EqX1 = 0.0
+            var totalEnergyX1 = 0
+            var totalL1EqX2 = 0.0
+            var totalEnergyX2 = 0
+            val trials = 1200
+            for (i in 0 until trials) {
+                val r1 = GameEngine.spawnFromGenerator(baseX1, warzywniak, Random(i)) as SpawnOutcome.Spawned
+                totalL1EqX1 += 1 shl (r1.level - 1)
+                totalEnergyX1 += 1
+
+                val r2 = GameEngine.spawnFromGenerator(baseX2, warzywniak, Random(i + 10_000)) as SpawnOutcome.Spawned
+                totalL1EqX2 += 1 shl (r2.level - 1)
+                totalEnergyX2 += 2
+            }
+            val effX1 = totalL1EqX1 / totalEnergyX1
+            val effX2 = totalL1EqX2 / totalEnergyX2
+            assertTrue("basket=$basketLvl effX2=$effX2 <= effX1=$effX1", effX2 > effX1 * 1.15)
+        }
+
+        // 4. Parallel customers never repeat and 26+ love notes rotate with custom notes
+        assertTrue(CozyCatalog.defaultLoveNotes.size >= 26)
+        val picked = mutableSetOf<String>()
+        repeat(26) {
+            val note = CozyCatalog.pickNextLoveNote(
+                seenNotes = picked.toList(),
+                customNote = "Mój własny liścik",
+                random = Random(it)
+            )
+            picked.add(note)
+        }
+        assertTrue(picked.size >= 26)
+        val stillDrawsDefaultAfterCustom = CozyCatalog.pickNextLoveNote(
+            seenNotes = listOf("Mój własny liścik"),
+            customNote = "Mój własny liścik",
+            random = Random(7)
+        )
+        assertNotEquals("Mój własny liścik", stillDrawsDefaultAfterCustom)
+
+        // Never duplicate customers across parallel orders
+        for (seed in 0..40) {
+            val ord0 = GameEngine.generateNextOrder(
+                grid = base.grid,
+                tileStates = base.tileStates,
+                highestDiscovered = 6,
+                completedOrders = 5,
+                finalCompleted = false,
+                maxLevel = warzywniak.maxLevel,
+                random = Random(seed),
+                themeId = warzywniak.id,
+                slotRole = com.example.warzywniak.domain.OrderSlotRole.COMFORT
+            )
+            val ord1 = GameEngine.generateNextOrder(
+                grid = base.grid,
+                tileStates = base.tileStates,
+                highestDiscovered = 6,
+                completedOrders = 6,
+                finalCompleted = false,
+                maxLevel = warzywniak.maxLevel,
+                random = Random(seed + 100),
+                excludedLevels = setOf(ord0.targetLevel),
+                themeId = warzywniak.id,
+                slotRole = com.example.warzywniak.domain.OrderSlotRole.CHALLENGE,
+                excludeCustomerId = ord0.customerId
+            )
+            assertNotEquals(ord0.customerId, ord1.customerId)
+            assertTrue(ord0.targetLevel in 2..6)
+        }
+
+        // 5. Chapters & perks
+        assertEquals(6, GameEngine.chapters.size)
+        assertEquals(1, GameEngine.chapters.first().startStageNumber)
+        assertEquals(50, GameEngine.chapters.last().endStageNumber)
+        assertTrue(GameEngine.chapterPerkDescription(30).contains("9×9"))
     }
 }

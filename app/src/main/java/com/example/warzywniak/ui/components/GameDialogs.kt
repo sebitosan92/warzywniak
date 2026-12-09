@@ -41,8 +41,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MobileOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -62,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -100,6 +103,7 @@ import com.example.warzywniak.model.BoosterType
 import com.example.warzywniak.model.CozyProfileState
 import com.example.warzywniak.model.OrderState
 import com.example.warzywniak.model.ThemeConfig
+import com.example.warzywniak.model.TileObstacle
 import com.example.warzywniak.model.TileState
 import com.example.warzywniak.model.UpgradeType
 import com.example.warzywniak.model.WheelPrizeType
@@ -113,10 +117,12 @@ import com.example.warzywniak.ui.artwork.FortuneWheelIconIllustration
 import com.example.warzywniak.ui.artwork.GemIllustration
 import com.example.warzywniak.ui.artwork.GeneratorIllustration
 import com.example.warzywniak.ui.artwork.ItemIllustration
+import com.example.warzywniak.ui.artwork.ObstacleIllustration
 import com.example.warzywniak.ui.artwork.ShopIconIllustration
 import com.example.warzywniak.ui.artwork.TrophyIconIllustration
 import com.example.warzywniak.update.AppUpdateStatus
 import com.example.warzywniak.update.GitHubUpdater
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -772,6 +778,61 @@ fun InfoEncyclopediaDialog(
                     RuleBullet("Łącz 2 takie same przedmioty, aby odkrywać wyższe poziomy.")
                     RuleBullet("Łącz z przedmiotami na karmelowych polach, by odblokować nowe miejsca.")
                     RuleBullet("Realizuj dwa równoległe zamówienia i zbieraj monety do Sklepu.")
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFFFFBF2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, CasualColors.GoldMain.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(
+                        text = "Przeszkody i Boostery",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CasualColors.DarkWoodOutline
+                    )
+                    ObstacleLegendRow(
+                        obstacle = TileObstacle.CRACKED_CRATE,
+                        title = "Pęknięta skrzynka",
+                        desc = "Pęka od sąsiedniego połączenia lub Łopatki (ukryty przedmiot +15 🪙)."
+                    )
+                    ObstacleLegendRow(
+                        obstacle = TileObstacle.FROZEN_ICE,
+                        title = "Zamarznięty lód",
+                        desc = "Przeciągnij identyczny przedmiot na lód albo polej Konewką (+20 🪙)."
+                    )
+                    ObstacleLegendRow(
+                        obstacle = TileObstacle.WEEDS,
+                        title = "Chwasty",
+                        desc = "Usuń sąsiednim łączeniem lub Konewką, by odkryć kiełek (+12 🪙)."
+                    )
+                    ObstacleLegendRow(
+                        obstacle = TileObstacle.STONE_BOULDER,
+                        title = "Kamienny głaz",
+                        desc = "Wymaga 2 sąsiednich połączeń albo 1 uderzenia Łopatką (+25 🪙, +1 💎)."
+                    )
+                    ObstacleLegendRow(
+                        obstacle = TileObstacle.CATERPILLAR,
+                        title = "Gąsienica",
+                        desc = "Blokuje ruch — przepędź ją sąsiednim łączeniem lub Łopatką (+20 🪙)."
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0x22795548))
+                    )
+                    RuleBullet("Łopatka: niszczy dowolną przeszkodę lub odkopuje zakryte pole.")
+                    RuleBullet("Konewka: topi lód, usuwa chwasty wokół pola i podlewa młode pędy.")
+                    RuleBullet("Nawóz: podnosi wybrany przedmiot o +1 poziom i przyspiesza etap.")
+                    RuleBullet("Magiczna Bańka i Biedronka: dotknij bańki lub połącz biedronkę po bonus!")
                 }
             }
 
@@ -2216,8 +2277,9 @@ private fun BoosterShopCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = CasualColors.DarkWoodOutline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Box(
                         modifier = Modifier
@@ -2343,7 +2405,7 @@ private fun ShopRowCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = CasualColors.DarkWoodOutline,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -2413,13 +2475,17 @@ private fun ShopRowCard(
 fun AchievementsDialog(
     cozyProfile: CozyProfileState,
     onClaimAchievement: (String) -> Unit,
+    onSaveCustomLoveNote: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val unlocked = cozyProfile.unlockedAchievements
     val claimed = cozyProfile.claimedAchievements
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var showAddNote by remember { mutableStateOf(false) }
+    var noteDraft by remember(cozyProfile.customLoveNote) { mutableStateOf(cozyProfile.customLoveNote) }
 
     CasualDialogShell(
-        title = "Album Kolekcji",
+        title = "Osiągnięcia i Wspomnienia",
         onDismiss = onDismiss,
         headerLeadingIcon = {
             Box(modifier = Modifier.size(26.dp)) {
@@ -2428,169 +2494,397 @@ fun AchievementsDialog(
         }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Pasek postępu odblokowań
-            Box(
+            // 2 zakładki: Osiągnięcia 🏆 | Wspomnienia ❤️
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
-                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CasualColors.WoodDark)
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(14.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                CasualShadowText(
-                    text = "Odblokowano: ${unlocked.size}/${CozyCatalog.achievements.size}",
-                    color = CasualColors.GoldLight,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                val tabs = listOf("Osiągnięcia 🏆", "Wspomnienia ❤️")
+                tabs.forEachIndexed { idx, label ->
+                    val selected = selectedTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) {
+                                    Brush.verticalGradient(
+                                        if (idx == 1) listOf(Color(0xFFEC407A), Color(0xFFAD1457))
+                                        else listOf(CasualColors.AmberTop, CasualColors.AmberBottom)
+                                    )
+                                } else {
+                                    Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                }
+                            )
+                            .clickable { selectedTab = idx }
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CasualShadowText(
+                            text = label,
+                            color = if (selected) Color.White else CasualColors.CreamDark,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 430.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CozyCatalog.achievements.forEach { ach ->
-                    val isUnlocked = ach.id in unlocked
-                    val isClaimed = ach.id in claimed
-                    val isClaimable = isUnlocked && !isClaimed
+            if (selectedTab == 0) {
+                // Pasek postępu odblokowań
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                        .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CasualShadowText(
+                        text = "Odblokowano: ${unlocked.size}/${CozyCatalog.achievements.size}",
+                        color = CasualColors.GoldLight,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
 
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = when {
-                            isClaimable -> Color(0xFFECFDF5)
-                            isClaimed -> Color(0xFFFFFBEB)
-                            else -> Color(0xFFF5ECE0)
-                        },
-                        shadowElevation = if (isClaimable) 4.dp else 1.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (isClaimable) 2.dp else 1.2.dp,
-                                color = when {
-                                    isClaimable -> CasualColors.GreenMid
-                                    isClaimed -> CasualColors.GoldMain
-                                    else -> CasualColors.WoodMedium.copy(alpha = 0.30f)
-                                },
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                    ) {
-                        Row(
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CozyCatalog.achievements.forEach { ach ->
+                        val isUnlocked = ach.id in unlocked
+                        val isClaimed = ach.id in claimed
+                        val isClaimable = isUnlocked && !isClaimed
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = when {
+                                isClaimable -> Color(0xFFECFDF5)
+                                isClaimed -> Color(0xFFFFFBEB)
+                                else -> Color(0xFFF5ECE0)
+                            },
+                            shadowElevation = if (isClaimable) 4.dp else 1.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .border(
+                                    width = if (isClaimable) 2.dp else 1.2.dp,
+                                    color = when {
+                                        isClaimable -> CasualColors.GreenMid
+                                        isClaimed -> CasualColors.GoldMain
+                                        else -> CasualColors.WoodMedium.copy(alpha = 0.30f)
+                                    },
+                                    shape = RoundedCornerShape(14.dp)
+                                )
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ach.title,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = CasualColors.DarkWoodOutline,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = ach.description,
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF5D4037),
+                                        lineHeight = 14.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFFFFF3CD))
+                                            .border(1.dp, CasualColors.GoldMain, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (ach.rewardType == AchievementRewardType.COINS) {
+                                            Box(modifier = Modifier.size(12.dp)) {
+                                                CoinIllustration()
+                                            }
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "+${ach.rewardCoins} monet",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = CasualColors.DarkWoodOutline
+                                            )
+                                        } else {
+                                            Box(modifier = Modifier.size(12.dp)) {
+                                                ItemIllustration(artworkKey = "special_wild")
+                                            }
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Karta WILD",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF5B21B6)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                when {
+                                    isClaimable -> {
+                                        GlossyPillButton(
+                                            onClick = { onClaimAchievement(ach.id) },
+                                            topColor = CasualColors.GreenTop,
+                                            bottomColor = CasualColors.GreenBottom,
+                                            borderColor = CasualColors.GoldLight,
+                                            cornerRadius = 11.dp,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                        ) {
+                                            CasualShadowText(
+                                                text = "Odbierz!",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                    isClaimed -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFDCFCE7))
+                                                .border(1.2.dp, CasualColors.GreenMid, RoundedCornerShape(10.dp))
+                                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "Odebrano ✓",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF166534)
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFE7D3B1))
+                                                .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "Zablokowane",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF7B5A3E)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Pudełko Wspomnień ❤️
+                val poolSize = maxOf(
+                    CozyCatalog.defaultLoveNotes.size + cozyProfile.customLoveNotes.size,
+                    cozyProfile.unlockedLoveNotes.size
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF9E1F4F), Color(0xFF6B1033))))
+                        .border(1.5.dp, Color(0xFFFF80AB), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CasualShadowText(
+                        text = "Odkryte liściki: ${cozyProfile.unlockedLoveNotes.size} / $poolSize ❤️",
+                        color = Color(0xFFFFE4EC),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (cozyProfile.unlockedLoveNotes.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFFF5F8),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.5.dp, Color(0xFFF48FB1), RoundedCornerShape(14.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = null,
+                                    tint = Color(0xFFEC407A),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = ach.title,
+                                    text = "Twoje Pudełko Wspomnień czeka!",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = CasualColors.DarkWoodOutline,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = Color(0xFF880E4F),
+                                    textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = ach.description,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF5D4037),
-                                    lineHeight = 14.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Realizuj zamówienia ze specjalnym serduszkiem ❤️ (pojawiają się co 5 zleceń), aby zbierać tu kolejne miłosne liściki.",
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF6D4C41),
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 15.sp
                                 )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                // Chip nagrody
+                            }
+                        }
+                    } else {
+                        cozyProfile.unlockedLoveNotes.asReversed().forEachIndexed { idx, note ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFFF7FA),
+                                shadowElevation = 1.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.3.dp, Color(0xFFF48FB1), RoundedCornerShape(14.dp))
+                            ) {
                                 Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFFFF3CD))
-                                        .border(1.dp, CasualColors.GoldMain, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.Top
                                 ) {
-                                    if (ach.rewardType == AchievementRewardType.COINS) {
-                                        Box(modifier = Modifier.size(12.dp)) {
-                                            CoinIllustration()
-                                        }
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Favorite,
+                                        contentDescription = null,
+                                        tint = Color(0xFFEC407A),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "+${ach.rewardCoins} monet",
+                                            text = "Wspomnienie #${cozyProfile.unlockedLoveNotes.size - idx}",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = CasualColors.DarkWoodOutline
+                                            color = Color(0xFFAD1457)
                                         )
-                                    } else {
-                                        Box(modifier = Modifier.size(12.dp)) {
-                                            ItemIllustration(artworkKey = "special_wild")
-                                        }
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "Karta WILD",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFF5B21B6)
+                                            text = note,
+                                            fontSize = 12.sp,
+                                            color = CasualColors.DarkWoodOutline,
+                                            lineHeight = 16.sp
                                         )
                                     }
                                 }
                             }
+                        }
+                    }
 
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            when {
-                                isClaimable -> {
+                    // Szybkie dodanie własnej dedykacji z Pudełka Wspomnień
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFFF0F5),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.2.dp, Color(0xFFF48FB1), RoundedCornerShape(14.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showAddNote = !showAddNote },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Dodaj lub edytuj własną dedykację ❤️",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF880E4F)
+                                )
+                                Icon(
+                                    imageVector = if (showAddNote) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = Color(0xFF880E4F),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = showAddNote) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = noteDraft,
+                                        onValueChange = { noteDraft = it },
+                                        placeholder = {
+                                            Text(text = "Np. Szczęśliwej podróży, Kochanie! ❤️", fontSize = 11.5.sp)
+                                        },
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = CasualColors.DarkWoodOutline,
+                                            unfocusedTextColor = CasualColors.DarkWoodOutline,
+                                            focusedBorderColor = Color(0xFFD81B60),
+                                            unfocusedBorderColor = Color(0xFFF48FB1),
+                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = Color.White
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                     GlossyPillButton(
-                                        onClick = { onClaimAchievement(ach.id) },
-                                        topColor = CasualColors.GreenTop,
-                                        bottomColor = CasualColors.GreenBottom,
+                                        onClick = {
+                                            onSaveCustomLoveNote(noteDraft)
+                                            showAddNote = false
+                                        },
+                                        topColor = Color(0xFFEC407A),
+                                        bottomColor = Color(0xFFAD1457),
                                         borderColor = CasualColors.GoldLight,
-                                        cornerRadius = 11.dp,
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        CasualShadowText(
-                                            text = "Odbierz!",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    }
-                                }
-                                isClaimed -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFDCFCE7))
-                                            .border(1.2.dp, CasualColors.GreenMid, RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Odebrano ✓",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFF166534)
-                                        )
-                                    }
-                                }
-                                else -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFE7D3B1))
-                                            .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Zablokowane",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF7B5A3E)
-                                        )
+                                        CasualShadowText(text = "Zapisz dedykację", fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -2598,6 +2892,44 @@ fun AchievementsDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ObstacleLegendRow(
+    obstacle: TileObstacle,
+    title: String,
+    desc: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFFEEE0CB))
+                .border(1.dp, CasualColors.GoldMain.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                .padding(3.dp)
+        ) {
+            ObstacleIllustration(obstacleName = obstacle.name)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CasualColors.DarkWoodOutline
+            )
+            Text(
+                text = desc,
+                fontSize = 10.5.sp,
+                color = Color(0xFF5D4037),
+                lineHeight = 13.5.sp
+            )
         }
     }
 }
@@ -3018,14 +3350,19 @@ fun WheelOfFortuneDialog(
                         for (i in 0 until 8) {
                             val sliceRotDeg = i * 45f + 22.5f
                             val layout = labelLayouts[i]
+                            val labelCenter = Offset(center.x, center.y - innerR * 0.67f)
+                            val worldDeg = (sliceRotDeg + wheelRotation.value).mod(360f)
+                            val flipBottom = worldDeg in 95f..265f
                             rotate(degrees = sliceRotDeg, pivot = center) {
-                                drawText(
-                                    textLayoutResult = layout,
-                                    topLeft = Offset(
-                                        x = center.x - layout.size.width * 0.5f,
-                                        y = center.y - innerR * 0.67f - layout.size.height * 0.5f
+                                rotate(degrees = if (flipBottom) 180f else 0f, pivot = labelCenter) {
+                                    drawText(
+                                        textLayoutResult = layout,
+                                        topLeft = Offset(
+                                            x = labelCenter.x - layout.size.width * 0.5f,
+                                            y = labelCenter.y - layout.size.height * 0.5f
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     }
@@ -3181,12 +3518,33 @@ fun EnergyRefillDialog(
     coins: Int,
     gems: Int,
     freeWheelSpins: Int,
+    lastEnergyTimestampMs: Long = 0L,
     onRefillCoins: () -> Unit,
     onRefillGems: () -> Unit,
     onOpenWheel: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val fillFraction = (energy.toFloat() / maxEnergy.coerceAtLeast(1)).coerceIn(0f, 1f)
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(energy, maxEnergy, lastEnergyTimestampMs) {
+        if (energy < maxEnergy) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+    }
+    val remainingSec = if (energy < maxEnergy) {
+        val elapsedSinceAnchor = if (lastEnergyTimestampMs > 0L) {
+            (nowMs - lastEnergyTimestampMs).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        val remMs = GameEngine.ENERGY_REGEN_INTERVAL_MS - (elapsedSinceAnchor % GameEngine.ENERGY_REGEN_INTERVAL_MS)
+        ((remMs + 999L) / 1000L).coerceIn(1L, GameEngine.ENERGY_REGEN_INTERVAL_MS / 1000L)
+    } else {
+        0L
+    }
 
     CasualDialogShell(
         title = "Energia",
@@ -3225,6 +3583,16 @@ fun EnergyRefillDialog(
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
+            if (energy < maxEnergy) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = String.format(Locale.US, "Następna +1 ⚡ za 00:%02d", remainingSec),
+                    color = Color(0xFF1D4ED8),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -3309,6 +3677,209 @@ fun EnergyRefillDialog(
                         fontSize = 12.5.sp
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun StageChapterMapDialog(
+    currentStageIndex: Int,
+    stageStars: Map<Int, Int>,
+    totalStarsEarned: Int,
+    onOpenThemePicker: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val currentStageNum = (currentStageIndex + 1).coerceIn(1, GameEngine.TOTAL_STAGES)
+    val backfilledPreviousStars = (1 until currentStageNum).sumOf { stageStars[it] ?: 3 }
+    val currentOrHigherStars = stageStars.filterKeys { it >= currentStageNum }.values.sum()
+    val totalStars = maxOf(
+        GameEngine.totalStarsFromMap(stageStars, totalStarsEarned),
+        backfilledPreviousStars + currentOrHigherStars
+    )
+
+    CasualDialogShell(
+        title = "Mapa 50 Etapów",
+        onDismiss = onDismiss,
+        headerLeadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Map,
+                contentDescription = null,
+                tint = CasualColors.GoldLight,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                    .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CasualShadowText(
+                    text = "Etap $currentStageNum/${GameEngine.TOTAL_STAGES} • Gwiazdki: ★ $totalStars / ${GameEngine.TOTAL_STAGES * 3}",
+                    color = CasualColors.GoldLight,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 390.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                GameEngine.chapters.forEach { chapter ->
+                    val isCurrent = currentStageNum in chapter.startStageNumber..chapter.endStageNumber
+                    val isCompleted = currentStageNum > chapter.endStageNumber
+                    val isUnlocked = currentStageNum >= chapter.startStageNumber
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = when {
+                            isCurrent -> Color(0xFFFFFBEB)
+                            isCompleted -> Color(0xFFECFDF5)
+                            else -> Color(0xFFF5ECE0)
+                        },
+                        shadowElevation = if (isCurrent) 4.dp else 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (isCurrent) 2.dp else 1.2.dp,
+                                color = when {
+                                    isCurrent -> CasualColors.GoldLight
+                                    isCompleted -> CasualColors.GreenMid
+                                    else -> CasualColors.WoodMedium.copy(alpha = 0.35f)
+                                },
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${chapter.id}. ${chapter.title} (Etapy ${chapter.startStageNumber}–${chapter.endStageNumber})",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = CasualColors.DarkWoodOutline
+                                    )
+                                    Text(
+                                        text = chapter.perkDescription,
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFF5D4037)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            when {
+                                                isCurrent -> CasualColors.AmberBottom
+                                                isCompleted -> CasualColors.GreenBottom
+                                                else -> Color(0xFFD7C2A3)
+                                            }
+                                        )
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isCurrent -> "AKTUALNY"
+                                            isCompleted -> "UKOŃCZONO"
+                                            else -> "WKRÓTCE"
+                                        },
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (isUnlocked) Color.White else Color(0xFF6D4C41)
+                                    )
+                                }
+                            }
+
+                            val stages = (chapter.startStageNumber..chapter.endStageNumber).toList()
+                            stages.chunked(5).forEach { rowStages ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    rowStages.forEach { stNum ->
+                                        val recordedStars = stageStars[stNum]
+                                            ?: if (stNum < currentStageNum) 3 else 0
+                                        val isCurStage = stNum == currentStageNum
+                                        val isDoneStage = stNum < currentStageNum || recordedStars > 0
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    when {
+                                                        isCurStage -> CasualColors.GoldLight
+                                                        isDoneStage -> Color(0xFFDCFCE7)
+                                                        else -> Color(0xFFE7D3B1)
+                                                    }
+                                                )
+                                                .border(
+                                                    width = if (isCurStage) 1.5.dp else 1.dp,
+                                                    color = if (isCurStage) CasualColors.DarkWoodOutline else CasualColors.GoldMain.copy(alpha = 0.5f),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(vertical = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = "$stNum",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = CasualColors.DarkWoodOutline
+                                            )
+                                            val starLine = when (recordedStars) {
+                                                3 -> "★★★"
+                                                2 -> "★★☆"
+                                                1 -> "★☆☆"
+                                                else -> if (isCurStage) "▶" else "☆☆☆"
+                                            }
+                                            Text(
+                                                text = starLine,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (recordedStars > 0 || isCurStage) Color(0xFFB45309) else Color(0xFF8D6E63)
+                                            )
+                                        }
+                                    }
+                                    repeat(5 - rowStages.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GlossyPillButton(
+                onClick = onOpenThemePicker,
+                topColor = CasualColors.BlueTop,
+                bottomColor = CasualColors.BlueBottom,
+                borderColor = Color(0xFFB3E5FC),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CasualShadowText(text = "Zmień świat gry (4 plansze)", fontSize = 13.sp)
             }
         }
     }

@@ -24,6 +24,7 @@ import com.example.warzywniak.model.UpgradeType
 import com.example.warzywniak.model.WheelPrizeType
 import com.example.warzywniak.update.AppUpdateStatus
 import com.example.warzywniak.update.GitHubUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import java.io.File
 import java.time.LocalDate
@@ -93,9 +94,11 @@ data class GameUiState(
     val lastStageBonusBooster: BoosterType? = null,
     val particleBurstCell: Int? = null,
     val particleBurstNonce: Long = 0L,
+    val particleBurstIsIce: Boolean = false,
     val revealedIndices: List<Int> = emptyList(),
     val cozyProfile: CozyProfileState = CozyProfileState(),
     val showAchievementsDialog: Boolean = false,
+    val showStageMapDialog: Boolean = false,
     val showBubbleDialog: Boolean = false,
     val activeLoveNoteText: String? = null,
     val appVersionName: String = "1.0.0",
@@ -202,6 +205,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         uiState = _uiState.asStateFlow()
         evaluateAndUnlockAchievements(initialBoard, initialCozy)
 
+        viewModelScope.launch(Dispatchers.IO) {
+            GitHubUpdater.cleanupStaleApks(application)
+        }
+
         // Okresowa synchronizacja energii (+1 co 20s) i resetu dziennego w trakcie gry
         viewModelScope.launch {
             while (true) {
@@ -213,7 +220,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         nowEpochMs = System.currentTimeMillis(),
                         currentEpochDay = LocalDate.now().toEpochDay()
                     )
-                    if (synced != state.boardState) {
+                    if (synced !== state.boardState && synced != state.boardState) {
                         updatedBoardToSave = synced
                         state.copy(boardState = synced)
                     } else {
@@ -320,6 +327,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     spawnNonce = if (activeBooster == BoosterType.FERTILIZER) now else it.spawnNonce,
                     particleBurstCell = index,
                     particleBurstNonce = now,
+                    particleBurstIsIce = false,
                     coinPopupCell = if (hasCoins) index else it.coinPopupCell,
                     coinPopupAmount = if (hasCoins) outcome.coinsEarned else it.coinPopupAmount,
                     coinPopupNonce = if (hasCoins) now else it.coinPopupNonce,
@@ -357,11 +365,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        if (!current.isDeleteMode && index == board.bubbleIndex) {
+        if (index == board.bubbleIndex) {
             haptics.tap(current.settings.vibrationEnabled)
             _uiState.update {
                 it.copy(
                     selectedCellIndex = null,
+                    isDeleteMode = false,
                     showBubbleDialog = true
                 )
             }
@@ -596,6 +605,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         coinPopupNonce = if (totalCoinsEarned > 0) now else it.coinPopupNonce,
                         particleBurstCell = outcome.toIndex,
                         particleBurstNonce = now,
+                        particleBurstIsIce = outcome.shatteredIce,
                         unlockedCellIndex = if (outcome.unlockedSemiLocked) outcome.toIndex else it.unlockedCellIndex,
                         unlockNonce = if (outcome.unlockedSemiLocked) now else it.unlockNonce,
                         revealedIndices = outcome.revealedIndices,
@@ -783,11 +793,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         var loveNoteToShow: String? = null
         var nextProfileBase = prevProfile
         if (result.completedLoveOrder) {
-            val notePool = CozyCatalog.defaultLoveNotes
-            loveNoteToShow = prevProfile.customLoveNote.ifBlank {
-                notePool[prevProfile.totalLoveNotesRead % notePool.size]
+            val pickedNote = CozyCatalog.pickNextLoveNote(
+                seenNotes = prevProfile.unlockedLoveNotes,
+                customNote = prevProfile.customLoveNote,
+                extraCustomNotes = prevProfile.customLoveNotes,
+                lastShownNote = current.activeLoveNoteText
+            )
+            loveNoteToShow = pickedNote
+            val nextUnlockedNotes = if (pickedNote.isNotBlank() && pickedNote !in prevProfile.unlockedLoveNotes) {
+                prevProfile.unlockedLoveNotes + pickedNote
+            } else {
+                prevProfile.unlockedLoveNotes
             }
-            nextProfileBase = nextProfileBase.copy(totalLoveNotesRead = prevProfile.totalLoveNotesRead + 1)
+            nextProfileBase = nextProfileBase.copy(
+                totalLoveNotesRead = prevProfile.totalLoveNotesRead + 1,
+                unlockedLoveNotes = nextUnlockedNotes
+            )
         }
         if (result.treasureCoinsFound > 0 || result.treasureWildFound) {
             nextProfileBase = nextProfileBase.copy(totalTreasuresDug = nextProfileBase.totalTreasuresDug + 1)
@@ -820,6 +841,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 coinPopupNonce = if (hasCoinsPopup) now else it.coinPopupNonce,
                 particleBurstCell = burstCell,
                 particleBurstNonce = if (burstCell != null) now else it.particleBurstNonce,
+                particleBurstIsIce = false,
                 showFinalOrderCompletedDialog = result.completedFinalOrderNow,
                 activeLoveNoteText = loveNoteToShow ?: it.activeLoveNoteText,
                 themeCompletions = updatedCompletions
@@ -1152,17 +1174,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showBanner(msg)
             return
         }
-        val synced = if (updated.energy >= updated.maxEnergy) {
-            updated.copy(lastEnergyTimestampMs = System.currentTimeMillis())
-        } else {
-            updated
-        }
-        repository.saveBoardState(synced)
+        repository.saveBoardState(updated)
         soundPlayer.playDiscovery(current.settings.soundEnabled)
         haptics.discovery(current.settings.vibrationEnabled)
         _uiState.update {
             it.copy(
-                boardState = synced,
+                boardState = updated,
                 showEnergyDialog = false
             )
         }
@@ -1183,13 +1200,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showBanner(msg)
             return
         }
-        val synced = updated.copy(lastEnergyTimestampMs = System.currentTimeMillis())
-        repository.saveBoardState(synced)
+        repository.saveBoardState(updated)
         soundPlayer.playDiscovery(current.settings.soundEnabled)
         haptics.discovery(current.settings.vibrationEnabled)
         _uiState.update {
             it.copy(
-                boardState = synced,
+                boardState = updated,
                 showEnergyDialog = false
             )
         }
@@ -1347,6 +1363,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 showBackpackDialog = false,
                 showInfoDialog = false,
                 showAchievementsDialog = false,
+                showStageMapDialog = false,
                 showBubbleDialog = false,
                 activeLoveNoteText = null,
                 inspectedItemLevel = null,
@@ -1446,6 +1463,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeAchievementsDialog() {
         _uiState.update { it.copy(showAchievementsDialog = false) }
+    }
+
+    fun openStageMapDialog() {
+        _uiState.update { it.copy(showStageMapDialog = true, statusBanner = null) }
+    }
+
+    fun closeStageMapDialog() {
+        _uiState.update { it.copy(showStageMapDialog = false) }
+    }
+
+    fun onDecorationTapped(decorId: String) {
+        val current = _uiState.value
+        if (decorId !in current.cozyProfile.activeDecorations) return
+        soundPlayer.playCozyChime(current.settings.soundEnabled)
+        haptics.tap(current.settings.vibrationEnabled)
+        val msg = when (decorId) {
+            "decor_cat" -> "Mruczek mruczy z zadowolenia! 🐾"
+            "decor_gramophone" -> "Złota pozytywka wygrywa spokojną melodię 🎶"
+            "decor_flowers" -> "Świeże kwiaty pachną w całym straganie 🌸"
+            else -> "Przytulny detal poprawia nastrój! ✨"
+        }
+        showBanner(msg)
     }
 
     fun onClaimAchievement(achId: String) {
@@ -1561,7 +1600,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onSaveCustomLoveNote(text: String) {
         val trimmed = text.trim()
-        val updatedProfile = _uiState.value.cozyProfile.copy(customLoveNote = trimmed)
+        val prev = _uiState.value.cozyProfile
+        val updatedCustomList = if (trimmed.isNotEmpty() && trimmed !in prev.customLoveNotes) {
+            prev.customLoveNotes + trimmed
+        } else {
+            prev.customLoveNotes
+        }
+        val updatedUnlockedList = if (trimmed.isNotEmpty() && trimmed !in prev.unlockedLoveNotes) {
+            prev.unlockedLoveNotes + trimmed
+        } else {
+            prev.unlockedLoveNotes
+        }
+        val updatedProfile = prev.copy(
+            customLoveNote = trimmed,
+            customLoveNotes = updatedCustomList,
+            unlockedLoveNotes = updatedUnlockedList
+        )
         repository.saveCozyProfile(updatedProfile)
         haptics.tap(_uiState.value.settings.vibrationEnabled)
         _uiState.update { it.copy(cozyProfile = updatedProfile) }
@@ -1731,6 +1785,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = _uiState.value
         val targetIdx = current.pendingDeleteIndex ?: return
         val updatedBoard = GameEngine.deleteItem(current.boardState, targetIdx)
+        val salvageCoins = (updatedBoard.coins - current.boardState.coins).coerceAtLeast(0)
         repository.saveBoardState(updatedBoard)
         haptics.tap(current.settings.vibrationEnabled)
         _uiState.update {
@@ -1740,6 +1795,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isDeleteMode = false,
                 statusBanner = null
             )
+        }
+        if (salvageCoins > 0) {
+            showBanner("Usunięto przedmiot (+$salvageCoins 🪙 zwrotu)")
         }
     }
 
@@ -1807,6 +1865,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 showBackpackDialog = false,
                 showInfoDialog = false,
                 showAchievementsDialog = false,
+                showStageMapDialog = false,
                 showBubbleDialog = false,
                 activeLoveNoteText = null,
                 inspectedItemLevel = null,

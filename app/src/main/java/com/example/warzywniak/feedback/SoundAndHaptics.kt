@@ -8,7 +8,9 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -16,9 +18,15 @@ import kotlin.math.sin
 class SoundPlayer {
 
     private val executor = Executors.newSingleThreadExecutor()
+    private val pcmCache = ConcurrentHashMap<String, ShortArray>()
+    private val lastSpawnNano = AtomicLong(0L)
 
     fun playSpawn(enabled: Boolean) {
         if (!enabled) return
+        val now = System.nanoTime()
+        val prev = lastSpawnNano.get()
+        if (prev != 0L && now - prev < SPAWN_DEBOUNCE_NANOS) return
+        if (!lastSpawnNano.compareAndSet(prev, now)) return
         playToneSequence(
             listOf(
                 ToneSpec(freqHz = 520.0, durationMs = 55, gain = 0.22),
@@ -111,8 +119,20 @@ class SoundPlayer {
         )
     }
 
+    fun playCozyChime(enabled: Boolean = true) {
+        if (!enabled) return
+        playToneSequence(
+            listOf(
+                ToneSpec(freqHz = 523.25, durationMs = 110, gain = 0.17, delayMs = 0, harmonic = 2.0),
+                ToneSpec(freqHz = 659.25, durationMs = 120, gain = 0.18, delayMs = 70, harmonic = 2.0),
+                ToneSpec(freqHz = 783.99, durationMs = 145, gain = 0.19, delayMs = 140, harmonic = 2.0),
+                ToneSpec(freqHz = 987.77, durationMs = 220, gain = 0.17, delayMs = 215, harmonic = 2.0)
+            )
+        )
+    }
+
     fun release() {
-        executor.shutdown()
+        executor.shutdownNow()
     }
 
     private data class ToneSpec(
@@ -124,38 +144,28 @@ class SoundPlayer {
     )
 
     private fun playToneSequence(notes: List<ToneSpec>) {
-        if (executor.isShutdown) return
+        if (executor.isShutdown || notes.isEmpty()) return
+        val totalMs = notes.maxOfOrNull { it.delayMs + it.durationMs } ?: return
+        val cacheKey = buildString {
+            notes.forEachIndexed { index, note ->
+                if (index > 0) append('|')
+                append(note.freqHz).append(':')
+                append(note.durationMs).append(':')
+                append(note.gain).append(':')
+                append(note.delayMs).append(':')
+                append(note.harmonic)
+            }
+        }
+
         try {
             executor.execute {
+                var track: AudioTrack? = null
                 try {
-                    val sampleRate = 22050
-                    val totalMs = notes.maxOfOrNull { it.delayMs + it.durationMs } ?: return@execute
-                    val totalSamples = (sampleRate * totalMs / 1000.0).toInt().coerceAtLeast(1)
-                    val mixBuffer = DoubleArray(totalSamples)
-
-                    for (note in notes) {
-                        val startSample = (sampleRate * note.delayMs / 1000.0).toInt()
-                        val lenSamples = (sampleRate * note.durationMs / 1000.0).toInt().coerceAtLeast(1)
-                        for (i in 0 until lenSamples) {
-                            val idx = startSample + i
-                            if (idx >= totalSamples) break
-                            val t = i.toDouble() / sampleRate
-                            val progress = i.toDouble() / lenSamples
-                            val attack = (i / (sampleRate * 0.008)).coerceAtMost(1.0)
-                            val decay = exp(-4.2 * progress)
-                            val fundamental = sin(2.0 * PI * note.freqHz * t)
-                            val overtone = 0.35 * sin(2.0 * PI * note.freqHz * note.harmonic * t)
-                            mixBuffer[idx] += (fundamental + overtone) * note.gain * attack * decay
-                        }
+                    val pcm = pcmCache.computeIfAbsent(cacheKey) {
+                        synthesizePcm(notes, totalMs)
                     }
-
-                    val pcm = ShortArray(totalSamples) { i ->
-                        val clamped = mixBuffer[i].coerceIn(-0.95, 0.95)
-                        (clamped * Short.MAX_VALUE).toInt().toShort()
-                    }
-
                     val bufferBytes = pcm.size * 2
-                    val track = AudioTrack.Builder()
+                    track = AudioTrack.Builder()
                         .setAudioAttributes(
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -165,7 +175,7 @@ class SoundPlayer {
                         .setAudioFormat(
                             AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(sampleRate)
+                                .setSampleRate(SAMPLE_RATE)
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                                 .build()
                         )
@@ -176,15 +186,49 @@ class SoundPlayer {
                     track.write(pcm, 0, pcm.size)
                     track.play()
                     Thread.sleep(totalMs.toLong() + 40L)
-                    track.stop()
-                    track.release()
                 } catch (_: Throwable) {
                     // Bezpieczny fallback, jeśli urządzenie nie obsługuje AudioTrack
+                } finally {
+                    if (track != null) {
+                        runCatching { track.stop() }
+                        runCatching { track.release() }
+                    }
                 }
             }
         } catch (_: Throwable) {
             // Ignoruj odrzucone zadania po zamknięciu executora
         }
+    }
+
+    private fun synthesizePcm(notes: List<ToneSpec>, totalMs: Int): ShortArray {
+        val totalSamples = (SAMPLE_RATE * totalMs / 1000.0).toInt().coerceAtLeast(1)
+        val mixBuffer = DoubleArray(totalSamples)
+
+        for (note in notes) {
+            val startSample = (SAMPLE_RATE * note.delayMs / 1000.0).toInt()
+            val lenSamples = (SAMPLE_RATE * note.durationMs / 1000.0).toInt().coerceAtLeast(1)
+            for (i in 0 until lenSamples) {
+                val idx = startSample + i
+                if (idx >= totalSamples) break
+                val t = i.toDouble() / SAMPLE_RATE
+                val progress = i.toDouble() / lenSamples
+                val attack = (i / (SAMPLE_RATE * 0.008)).coerceAtMost(1.0)
+                val decay = exp(-4.2 * progress)
+                val fundamental = sin(2.0 * PI * note.freqHz * t)
+                val overtone = 0.35 * sin(2.0 * PI * note.freqHz * note.harmonic * t)
+                mixBuffer[idx] += (fundamental + overtone) * note.gain * attack * decay
+            }
+        }
+
+        return ShortArray(totalSamples) { i ->
+            val clamped = mixBuffer[i].coerceIn(-0.95, 0.95)
+            (clamped * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
+    private companion object {
+        const val SAMPLE_RATE = 22050
+        const val SPAWN_DEBOUNCE_NANOS = 55_000_000L
     }
 }
 

@@ -6,11 +6,15 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -22,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import com.example.warzywniak.data.ThemeCatalog
 import kotlin.math.PI
 import kotlin.math.cos
@@ -32,32 +37,325 @@ fun ThemeSceneBackground(
     themeId: String,
     activeDecorations: Set<String> = emptySet(),
     isGreenhouseStage: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDecorationTap: ((String) -> Unit)? = null
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "bg_anim")
-    val animProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "snow_and_lights"
-    )
+    val needsAnimation = isGreenhouseStage ||
+        themeId == ThemeCatalog.SWIATECZNA_ID ||
+        themeId == "swiateczny" ||
+        themeId == ThemeCatalog.KAWIARNIA_ID ||
+        themeId == "kawiarnia" ||
+        themeId == ThemeCatalog.KWIACIARNIA_ID ||
+        themeId == "kwiaciarnia" ||
+        "decor_lights" in activeDecorations ||
+        "decor_cat" in activeDecorations ||
+        "decor_gramophone" in activeDecorations
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        when {
-            themeId == ThemeCatalog.WARZYWNIAK_ID && isGreenhouseStage -> drawGreenhouseBackground(animProgress)
-            themeId == ThemeCatalog.WARZYWNIAK_ID -> drawMarketStallBackground()
-            themeId == ThemeCatalog.SWIATECZNA_ID -> drawChristmasWorkshopBackground(animProgress)
-            themeId == ThemeCatalog.KAWIARNIA_ID -> drawCatCafeBackground(animProgress)
-            themeId == "kwiaciarnia_rozana" -> drawFlowerShopBackground(animProgress)
-            else -> drawMarketStallBackground()
-        }
-        if (activeDecorations.isNotEmpty()) {
-            drawDecorationsOverlay(activeDecorations, animProgress)
-        }
+    // Oszczędność baterii: nie uruchamiaj nieskończonej animacji, gdy scena jest statyczna.
+    val animState: State<Float>? = if (needsAnimation) {
+        val infiniteTransition = rememberInfiniteTransition(label = "bg_anim")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "snow_and_lights"
+        )
+    } else {
+        null
     }
+
+    val tapModifier = if (onDecorationTap != null) {
+        Modifier.pointerInput(activeDecorations, onDecorationTap) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val w = size.width.toFloat()
+                val h = size.height.toFloat()
+                if (w > 0f && h > 0f) {
+                    val nx = down.position.x / w
+                    val ny = down.position.y / h
+                    val hitId = if (ny in 0.78f..0.86f) {
+                        when {
+                            nx < 0.36f && "decor_cat" in activeDecorations -> "decor_cat"
+                            nx > 0.64f && "decor_gramophone" in activeDecorations -> "decor_gramophone"
+                            nx in 0.36f..0.64f && "decor_flowers" in activeDecorations -> "decor_flowers"
+                            else -> null
+                        }
+                    } else {
+                        null
+                    }
+                    if (hitId != null) {
+                        val up = waitForUpOrCancellation()
+                        if (up != null) {
+                            val ux = up.position.x / w
+                            val uy = up.position.y / h
+                            val stillInTarget = uy in 0.78f..0.86f && when (hitId) {
+                                "decor_cat" -> ux < 0.36f
+                                "decor_gramophone" -> ux > 0.64f
+                                "decor_flowers" -> ux in 0.36f..0.64f
+                                else -> false
+                            }
+                            if (stillInTarget) {
+                                up.consume()
+                                onDecorationTap(hitId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(tapModifier)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val cache = buildSceneDrawCache(w, h, themeId, isGreenhouseStage, activeDecorations)
+                onDrawBehind {
+                    val anim = animState?.value ?: 0f
+                    when {
+                        themeId == ThemeCatalog.WARZYWNIAK_ID && isGreenhouseStage ->
+                            drawGreenhouseBackground(anim, cache)
+                        themeId == ThemeCatalog.WARZYWNIAK_ID ->
+                            drawMarketStallBackground()
+                        themeId == ThemeCatalog.SWIATECZNA_ID || themeId == "swiateczny" ->
+                            drawChristmasWorkshopBackground(anim, cache)
+                        themeId == ThemeCatalog.KAWIARNIA_ID || themeId == "kawiarnia" ->
+                            drawCatCafeBackground(anim, cache)
+                        themeId == ThemeCatalog.KWIACIARNIA_ID || themeId == "kwiaciarnia" ->
+                            drawFlowerShopBackground(anim, cache)
+                        else ->
+                            drawMarketStallBackground()
+                    }
+                    if (isGreenhouseStage && themeId != ThemeCatalog.WARZYWNIAK_ID) {
+                        drawGreenhouseGlassOverlay(themeId, anim, cache)
+                    }
+                    if (activeDecorations.isNotEmpty()) {
+                        drawDecorationsOverlay(activeDecorations, anim, cache)
+                    }
+                }
+            }
+    )
+}
+
+private class SceneDrawCache(
+    val bgBrush: Brush,
+    val greenhousePaneSheen: Path?,
+    val greenhouseArches: List<Path>,
+    val greenhouseBeam1: Path?,
+    val greenhouseBeam2: Path?,
+    val buntingRope: Path?,
+    val buntingFlags: List<Pair<Path, Int>>,
+    val buntingCharm: Path?,
+    val lightsCord: Path?,
+    val lightsCordPoints: List<Offset>,
+    val gramophoneHorn: Path?,
+    val gramophoneHornBrush: Brush?,
+    val shelfWoodBrush: Brush?
+)
+
+private fun buildSceneDrawCache(
+    w: Float,
+    h: Float,
+    themeId: String,
+    isGreenhouseStage: Boolean,
+    activeDecorations: Set<String>
+): SceneDrawCache {
+    val bgBrush = when {
+        themeId == ThemeCatalog.WARZYWNIAK_ID && isGreenhouseStage -> Brush.verticalGradient(
+            0.0f to Color(0xFFB5EAFF),
+            0.22f to Color(0xFFDCF9FF),
+            0.44f to Color(0xFFEBFCEB),
+            0.72f to Color(0xFFD9C7A3),
+            1.0f to Color(0xFF6B3A18)
+        )
+        themeId == ThemeCatalog.SWIATECZNA_ID || themeId == "swiateczny" -> Brush.verticalGradient(
+            0.0f to Color(0xFF3E2216),
+            0.55f to Color(0xFF5D3321),
+            1.0f to Color(0xFF471A1A)
+        )
+        themeId == ThemeCatalog.KAWIARNIA_ID || themeId == "kawiarnia" -> Brush.verticalGradient(
+            0.0f to Color(0xFFFFF8F0),
+            0.55f to Color(0xFFF3E2D0),
+            1.0f to Color(0xFF6D4C41)
+        )
+        themeId == ThemeCatalog.KWIACIARNIA_ID || themeId == "kwiaciarnia" -> Brush.verticalGradient(
+            0.0f to Color(0xFFFFE6EE),
+            0.22f to Color(0xFFE5FFF4),
+            0.46f to Color(0xFFFFF8EC),
+            0.72f to Color(0xFFECC6A8),
+            1.0f to Color(0xFF6B363C)
+        )
+        else -> Brush.verticalGradient(
+            0.0f to Color(0xFFFFF4DE),
+            0.22f to Color(0xFFF6E4C5),
+            0.52f to Color(0xFFE7C89E),
+            0.76f to Color(0xFFD6A874),
+            1.0f to Color(0xFF6B3A18)
+        )
+    }
+
+    val greenhousePaneSheen: Path?
+    val greenhouseArches: List<Path>
+    val greenhouseBeam1: Path?
+    val greenhouseBeam2: Path?
+    if (isGreenhouseStage) {
+        val roofBaseY = h * 0.26f
+        greenhousePaneSheen = Path().apply {
+            moveTo(w * 0.08f, h * 0.02f)
+            lineTo(w * 0.24f, h * 0.02f)
+            lineTo(w * 0.14f, h * 0.32f)
+            lineTo(0f, h * 0.32f)
+            close()
+        }
+        greenhouseArches = listOf(0.06f, 0.13f, 0.21f).mapIndexed { idx, peakY ->
+            Path().apply {
+                moveTo(0f, roofBaseY + idx * h * 0.02f)
+                cubicTo(w * 0.24f, h * peakY, w * 0.76f, h * peakY, w, roofBaseY + idx * h * 0.02f)
+            }
+        }
+        greenhouseBeam1 = Path().apply {
+            moveTo(w * 0.18f, 0f)
+            lineTo(w * 0.40f, 0f)
+            lineTo(w * 0.66f, h * 0.66f)
+            lineTo(w * 0.34f, h * 0.66f)
+            close()
+        }
+        greenhouseBeam2 = Path().apply {
+            moveTo(w * 0.54f, 0f)
+            lineTo(w * 0.74f, 0f)
+            lineTo(w * 0.96f, h * 0.60f)
+            lineTo(w * 0.68f, h * 0.60f)
+            close()
+        }
+    } else {
+        greenhousePaneSheen = null
+        greenhouseArches = emptyList()
+        greenhouseBeam1 = null
+        greenhouseBeam2 = null
+    }
+
+    val buntingRope: Path?
+    val buntingFlags: List<Pair<Path, Int>>
+    val buntingCharm: Path?
+    if ("decor_bunting" in activeDecorations) {
+        buntingRope = Path().apply {
+            moveTo(0f, h * 0.256f)
+            quadraticTo(w * 0.25f, h * 0.276f, w * 0.50f, h * 0.258f)
+            quadraticTo(w * 0.75f, h * 0.276f, w, h * 0.256f)
+        }
+        val flagCount = 10
+        buntingFlags = (0 until flagCount).map { i ->
+            val t = (i + 0.5f) / flagCount.toFloat()
+            val fx = w * (0.04f + t * 0.92f)
+            val halfSpan = if (t < 0.5f) t * 2f else (t - 0.5f) * 2f
+            val sag = 4f * halfSpan * (1f - halfSpan)
+            val fy = h * (0.257f + sag * 0.010f)
+            val flagPath = Path().apply {
+                moveTo(fx - w * 0.024f, fy)
+                lineTo(fx + w * 0.024f, fy)
+                lineTo(fx, fy + h * 0.023f)
+                close()
+            }
+            flagPath to i
+        }
+        val charmCenter = Offset(w * 0.50f, h * 0.283f)
+        buntingCharm = Path().apply {
+            moveTo(charmCenter.x, charmCenter.y + w * 0.015f)
+            cubicTo(
+                charmCenter.x - w * 0.020f, charmCenter.y + w * 0.002f,
+                charmCenter.x - w * 0.018f, charmCenter.y - w * 0.013f,
+                charmCenter.x, charmCenter.y - w * 0.003f
+            )
+            cubicTo(
+                charmCenter.x + w * 0.018f, charmCenter.y - w * 0.013f,
+                charmCenter.x + w * 0.020f, charmCenter.y + w * 0.002f,
+                charmCenter.x, charmCenter.y + w * 0.015f
+            )
+            close()
+        }
+    } else {
+        buntingRope = null
+        buntingFlags = emptyList()
+        buntingCharm = null
+    }
+
+    val lightsCord: Path?
+    val lightsCordPoints: List<Offset>
+    if ("decor_lights" in activeDecorations) {
+        lightsCord = Path().apply {
+            moveTo(0f, h * 0.281f)
+            quadraticTo(w * 0.25f, h * 0.300f, w * 0.50f, h * 0.282f)
+            quadraticTo(w * 0.75f, h * 0.300f, w, h * 0.281f)
+        }
+        lightsCordPoints = (0..10).map { i ->
+            val t = i / 10f
+            val bx = w * (0.04f + t * 0.92f)
+            val halfSpan = if (t < 0.5f) t * 2f else (t - 0.5f) * 2f
+            val sag = 4f * halfSpan * (1f - halfSpan)
+            val by = h * (0.282f + sag * 0.009f)
+            Offset(bx, by)
+        }
+    } else {
+        lightsCord = null
+        lightsCordPoints = emptyList()
+    }
+
+    val gramophoneHorn: Path?
+    val gramophoneHornBrush: Brush?
+    if ("decor_gramophone" in activeDecorations) {
+        val gx = w * 0.83f
+        val gy = h * 0.824f
+        gramophoneHorn = Path().apply {
+            moveTo(gx + w * 0.014f, gy)
+            quadraticTo(gx + w * 0.022f, gy - h * 0.015f, gx - w * 0.004f, gy - h * 0.018f)
+            lineTo(gx - w * 0.042f, gy - h * 0.025f)
+            lineTo(gx - w * 0.045f, gy - h * 0.008f)
+            lineTo(gx - w * 0.004f, gy - h * 0.013f)
+            quadraticTo(gx + w * 0.008f, gy - h * 0.010f, gx + w * 0.004f, gy)
+            close()
+        }
+        gramophoneHornBrush = Brush.linearGradient(
+            listOf(Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFB45309)),
+            start = Offset(gx - w * 0.045f, gy - h * 0.025f),
+            end = Offset(gx + w * 0.02f, gy)
+        )
+    } else {
+        gramophoneHorn = null
+        gramophoneHornBrush = null
+    }
+
+    val hasShelfDecor = "decor_cat" in activeDecorations ||
+        "decor_flowers" in activeDecorations ||
+        "decor_gramophone" in activeDecorations
+    val shelfWoodBrush = if (hasShelfDecor) {
+        Brush.verticalGradient(listOf(Color(0xFFD69352), Color(0xFF9C5923)))
+    } else {
+        null
+    }
+
+    return SceneDrawCache(
+        bgBrush = bgBrush,
+        greenhousePaneSheen = greenhousePaneSheen,
+        greenhouseArches = greenhouseArches,
+        greenhouseBeam1 = greenhouseBeam1,
+        greenhouseBeam2 = greenhouseBeam2,
+        buntingRope = buntingRope,
+        buntingFlags = buntingFlags,
+        buntingCharm = buntingCharm,
+        lightsCord = lightsCord,
+        lightsCordPoints = lightsCordPoints,
+        gramophoneHorn = gramophoneHorn,
+        gramophoneHornBrush = gramophoneHornBrush,
+        shelfWoodBrush = shelfWoodBrush
+    )
 }
 
 private fun DrawScope.drawMarketStallBackground() {
@@ -339,21 +637,13 @@ private fun DrawScope.drawWarmWoodenLowerPanel(lowerPanelTop: Float) {
     }
 }
 
-private fun DrawScope.drawGreenhouseBackground(anim: Float) {
+private fun DrawScope.drawGreenhouseBackground(anim: Float, cache: SceneDrawCache) {
     val w = size.width
     val h = size.height
     val outline = Color(0xFF4A2511)
 
     // 1. Słoneczne niebo i jasna szklarnia w tle
-    drawRect(
-        brush = Brush.verticalGradient(
-            0.0f to Color(0xFFB5EAFF),
-            0.22f to Color(0xFFDCF9FF),
-            0.44f to Color(0xFFEBFCEB),
-            0.72f to Color(0xFFD9C7A3),
-            1.0f to Color(0xFF6B3A18)
-        )
-    )
+    drawRect(brush = cache.bgBrush)
 
     // Miękkie słoneczne chmurki za przeszklonym dachem
     drawCircle(Color(0xAAFFFFFF), w * 0.14f, Offset(w * 0.22f, h * 0.09f))
@@ -372,63 +662,8 @@ private fun DrawScope.drawGreenhouseBackground(anim: Float) {
         size = Size(w, h * 0.07f)
     )
 
-    // 2. Łukowate żebra szklanego dachu szklarni ("Szklarnia")
-    val ribColor = Color(0xFF4E7D6B)
-    val ribHighlight = Color(0x88BCE5D4)
-    val roofBaseY = h * 0.26f
-
-    // Przeszklone panele z delikatnym połyskiem szyby
-    val paneSheen = Path().apply {
-        moveTo(w * 0.08f, h * 0.02f)
-        lineTo(w * 0.24f, h * 0.02f)
-        lineTo(w * 0.14f, h * 0.32f)
-        lineTo(0f, h * 0.32f)
-        close()
-    }
-    drawPath(paneSheen, color = Color(0x28FFFFFF))
-
-    // Główne łuki konstrukcji dachu szklarni
-    listOf(0.06f, 0.13f, 0.21f).forEachIndexed { idx, peakY ->
-        val arch = Path().apply {
-            moveTo(0f, roofBaseY + idx * h * 0.02f)
-            cubicTo(w * 0.24f, h * peakY, w * 0.76f, h * peakY, w, roofBaseY + idx * h * 0.02f)
-        }
-        drawPath(arch, color = ribColor, style = Stroke(width = 9f - idx * 1.5f, cap = StrokeCap.Round))
-        drawPath(arch, color = ribHighlight, style = Stroke(width = 2.8f, cap = StrokeCap.Round))
-    }
-
-    // Pionowe i ukośne szprosy szklanych ścian
-    listOf(0.16f, 0.33f, 0.50f, 0.67f, 0.84f).forEach { rx ->
-        val xTop = w * (0.50f + (rx - 0.50f) * 0.78f)
-        drawLine(ribColor, Offset(xTop, h * 0.02f), Offset(w * rx, h * 0.45f), 5.5f)
-        drawLine(ribHighlight, Offset(xTop + 2f, h * 0.02f), Offset(w * rx + 2f, h * 0.45f), 1.8f)
-    }
-    drawLine(ribColor, Offset(0f, h * 0.44f), Offset(w, h * 0.44f), 8f)
-
-    // 3. Ciepłe złote promienie słońca wpadające przez szklany dach
-    val rayShimmer = 0.88f + 0.12f * sin(anim * 2f * PI.toFloat())
-    val beam1 = Path().apply {
-        moveTo(w * 0.18f, 0f)
-        lineTo(w * 0.40f, 0f)
-        lineTo(w * 0.66f, h * 0.66f)
-        lineTo(w * 0.34f, h * 0.66f)
-        close()
-    }
-    val beam2 = Path().apply {
-        moveTo(w * 0.54f, 0f)
-        lineTo(w * 0.74f, 0f)
-        lineTo(w * 0.96f, h * 0.60f)
-        lineTo(w * 0.68f, h * 0.60f)
-        close()
-    }
-    drawPath(
-        beam1,
-        brush = Brush.verticalGradient(listOf(Color(0x40FFF8C8).copy(alpha = 0.25f * rayShimmer), Color(0x00FFF8C8)))
-    )
-    drawPath(
-        beam2,
-        brush = Brush.verticalGradient(listOf(Color(0x34FFF8C8).copy(alpha = 0.20f * rayShimmer), Color(0x00FFF8C8)))
-    )
+    // 2-3. Szklany dach, promienie i wiszące doniczki
+    drawGreenhouseGlassOverlay(ThemeCatalog.WARZYWNIAK_ID, anim, cache)
 
     // 4. Ciepła podłoga szklarni z kamienno-terakotowych płytek w perspektywie
     val floorTop = h * 0.44f
@@ -450,72 +685,7 @@ private fun DrawScope.drawGreenhouseBackground(anim: Float) {
         drawLine(Color(0x288A623C), Offset(0f, h * ty), Offset(w, h * ty), 2f)
     }
 
-    // 5. Wiszące terakotowe doniczki z paprociami i pomidorkami lekko kołyszące się na wietrze
-    fun drawHangingPot(anchorX: Float, anchorY: Float, cordLen: Float, phase: Float, withTomatoes: Boolean) {
-        val swayDeg = sin(anim * 2f * PI.toFloat() + phase) * 3.2f
-        val pivot = Offset(anchorX, anchorY)
-        rotate(swayDeg, pivot = pivot) {
-            val potTopY = anchorY + cordLen
-            val potW = w * 0.11f
-            val potH = h * 0.044f
-
-            // Linki zawieszenia
-            drawLine(Color(0xFF6D4C41), pivot, Offset(anchorX - potW * 0.42f, potTopY), 2.2f)
-            drawLine(Color(0xFF6D4C41), pivot, Offset(anchorX + potW * 0.42f, potTopY), 2.2f)
-
-            // Bujne liście paproci / pędów pomidorów
-            drawCircle(Color(0xFF388E3C), w * 0.045f, Offset(anchorX - w * 0.036f, potTopY - h * 0.004f))
-            drawCircle(Color(0xFF66BB6A), w * 0.042f, Offset(anchorX + w * 0.036f, potTopY - h * 0.004f))
-            drawCircle(Color(0xFF4CAF50), w * 0.048f, Offset(anchorX, potTopY - h * 0.014f))
-
-            // Opadające pędy zieleni
-            val vineL = Path().apply {
-                moveTo(anchorX - potW * 0.35f, potTopY)
-                quadraticTo(anchorX - potW * 0.65f, potTopY + h * 0.03f, anchorX - potW * 0.48f, potTopY + h * 0.055f)
-            }
-            val vineR = Path().apply {
-                moveTo(anchorX + potW * 0.35f, potTopY)
-                quadraticTo(anchorX + potW * 0.65f, potTopY + h * 0.03f, anchorX + potW * 0.48f, potTopY + h * 0.055f)
-            }
-            drawPath(vineL, Color(0xFF43A047), style = Stroke(4f, cap = StrokeCap.Round))
-            drawPath(vineR, Color(0xFF43A047), style = Stroke(4f, cap = StrokeCap.Round))
-
-            if (withTomatoes) {
-                drawCircle(Color(0xFFE53935), w * 0.013f, Offset(anchorX - potW * 0.46f, potTopY + h * 0.025f))
-                drawCircle(Color(0xFFE53935), w * 0.012f, Offset(anchorX + potW * 0.44f, potTopY + h * 0.030f))
-                drawCircle(Color(0xFFFFD54F), w * 0.009f, Offset(anchorX, potTopY - h * 0.018f))
-            }
-
-            // Doniczka terakotowa
-            val potBody = Path().apply {
-                moveTo(anchorX - potW * 0.46f, potTopY)
-                lineTo(anchorX + potW * 0.46f, potTopY)
-                lineTo(anchorX + potW * 0.32f, potTopY + potH)
-                lineTo(anchorX - potW * 0.32f, potTopY + potH)
-                close()
-            }
-            drawPath(potBody, brush = Brush.verticalGradient(listOf(Color(0xFFE07B4F), Color(0xFFB5512A))))
-            drawPath(potBody, color = outline, style = Stroke(2.2f, join = StrokeJoin.Round))
-            drawRoundRect(
-                color = Color(0xFFE88E63),
-                topLeft = Offset(anchorX - potW * 0.52f, potTopY - h * 0.006f),
-                size = Size(potW * 1.04f, h * 0.014f),
-                cornerRadius = CornerRadius(4f, 4f)
-            )
-            drawRoundRect(
-                color = outline,
-                topLeft = Offset(anchorX - potW * 0.52f, potTopY - h * 0.006f),
-                size = Size(potW * 1.04f, h * 0.014f),
-                cornerRadius = CornerRadius(4f, 4f),
-                style = Stroke(2f)
-            )
-        }
-    }
-    drawHangingPot(w * 0.19f, h * 0.09f, h * 0.075f, phase = 0f, withTomatoes = true)
-    drawHangingPot(w * 0.50f, h * 0.06f, h * 0.070f, phase = 2.1f, withTomatoes = false)
-    drawHangingPot(w * 0.81f, h * 0.09f, h * 0.075f, phase = 4.2f, withTomatoes = true)
-
-    // 6. Kwitnące grządki zieleni i drewniane skrzynki targowe po bokach
+    // 5. Kwitnące grządki zieleni i drewniane skrzynki targowe po bokach
     fun drawSidePlanterGreenery(isLeft: Boolean) {
         val baseX = if (isLeft) w * 0.09f else w * 0.91f
         // Krzaczki liści i kwiatków
@@ -562,22 +732,153 @@ private fun DrawScope.drawGreenhouseBackground(anim: Float) {
     drawCircle(Color(0xFFFFD54F), w * 0.032f, Offset(w * 0.87f, h * 0.51f))
     drawCircle(Color(0xFF56B830), w * 0.036f, Offset(w * 0.94f, h * 0.50f))
 
-    // 7. Dolny ciepły panel drewniany ze znakami wodnymi marchewek i listków
+    // 6. Dolny ciepły panel drewniany ze znakami wodnymi marchewek i listków
     drawWarmWoodenLowerPanel(lowerPanelTop = h * 0.72f)
 }
 
-private fun DrawScope.drawChristmasWorkshopBackground(anim: Float) {
+private fun DrawScope.drawGreenhouseGlassOverlay(
+    themeId: String,
+    anim: Float,
+    cache: SceneDrawCache
+) {
+    val w = size.width
+    val h = size.height
+    val isWarzywniak = themeId == ThemeCatalog.WARZYWNIAK_ID
+    val ribColor = when (themeId) {
+        ThemeCatalog.SWIATECZNA_ID, "swiateczny" -> Color(0xFF4B756D)
+        ThemeCatalog.KAWIARNIA_ID, "kawiarnia" -> Color(0xFF7B5D4A)
+        ThemeCatalog.KWIACIARNIA_ID, "kwiaciarnia" -> Color(0xFF568B78)
+        else -> Color(0xFF4E7D6B)
+    }
+    val ribHighlight = when (themeId) {
+        ThemeCatalog.KAWIARNIA_ID, "kawiarnia" -> Color(0x88FFE6C7)
+        else -> Color(0x88BCE5D4)
+    }
+
+    // Przeszklone panele z delikatnym połyskiem szyby
+    cache.greenhousePaneSheen?.let { paneSheen ->
+        drawPath(paneSheen, color = Color(if (isWarzywniak) 0x28FFFFFF else 0x1EFFFFFF))
+    }
+
+    // Łukowate żebra konstrukcji dachu szklarni
+    cache.greenhouseArches.forEachIndexed { idx, arch ->
+        val alphaFactor = if (isWarzywniak) 1f else 0.78f
+        drawPath(arch, color = ribColor.copy(alpha = alphaFactor), style = Stroke(width = 9f - idx * 1.5f, cap = StrokeCap.Round))
+        drawPath(arch, color = ribHighlight, style = Stroke(width = 2.6f, cap = StrokeCap.Round))
+    }
+
+    // Pionowe i ukośne szprosy szklanych ścian
+    val strutAlpha = if (isWarzywniak) 1f else 0.72f
+    listOf(0.16f, 0.33f, 0.50f, 0.67f, 0.84f).forEach { rx ->
+        val xTop = w * (0.50f + (rx - 0.50f) * 0.78f)
+        drawLine(ribColor.copy(alpha = strutAlpha), Offset(xTop, h * 0.02f), Offset(w * rx, h * 0.45f), 5.0f)
+        drawLine(ribHighlight, Offset(xTop + 2f, h * 0.02f), Offset(w * rx + 2f, h * 0.45f), 1.6f)
+    }
+    drawLine(ribColor.copy(alpha = strutAlpha), Offset(0f, h * 0.44f), Offset(w, h * 0.44f), if (isWarzywniak) 8f else 5.5f)
+
+    // Miękkie złote promienie słońca wpadające przez szklany dach
+    val rayShimmer = 0.88f + 0.12f * sin(anim * 2f * PI.toFloat())
+    val rayBaseAlpha1 = if (isWarzywniak) 0.25f else 0.19f
+    val rayBaseAlpha2 = if (isWarzywniak) 0.20f else 0.15f
+    cache.greenhouseBeam1?.let { beam1 ->
+        drawPath(
+            beam1,
+            brush = Brush.verticalGradient(listOf(Color(0xFFFFF8C8).copy(alpha = rayBaseAlpha1 * rayShimmer), Color(0x00FFF8C8)))
+        )
+    }
+    cache.greenhouseBeam2?.let { beam2 ->
+        drawPath(
+            beam2,
+            brush = Brush.verticalGradient(listOf(Color(0xFFFFF8C8).copy(alpha = rayBaseAlpha2 * rayShimmer), Color(0x00FFF8C8)))
+        )
+    }
+
+    // Wiszące terakotowe doniczki z paprociami i akcentami roślinnymi kołyszące się na wietrze
+    val accentRed = themeId == ThemeCatalog.WARZYWNIAK_ID || themeId == ThemeCatalog.SWIATECZNA_ID || themeId == "swiateczny"
+    drawHangingGreenhousePot(w * 0.19f, h * 0.09f, h * 0.075f, anim = anim, phase = 0f, withAccents = true, pinkBlooms = !accentRed)
+    drawHangingGreenhousePot(w * 0.50f, h * 0.06f, h * 0.070f, anim = anim, phase = 2.1f, withAccents = !isWarzywniak, pinkBlooms = !accentRed)
+    drawHangingGreenhousePot(w * 0.81f, h * 0.09f, h * 0.075f, anim = anim, phase = 4.2f, withAccents = true, pinkBlooms = !accentRed)
+}
+
+private fun DrawScope.drawHangingGreenhousePot(
+    anchorX: Float,
+    anchorY: Float,
+    cordLen: Float,
+    anim: Float,
+    phase: Float,
+    withAccents: Boolean,
+    pinkBlooms: Boolean
+) {
+    val w = size.width
+    val h = size.height
+    val outline = Color(0xFF4A2511)
+    val swayDeg = sin(anim * 2f * PI.toFloat() + phase) * 3.2f
+    val pivot = Offset(anchorX, anchorY)
+    rotate(swayDeg, pivot = pivot) {
+        val potTopY = anchorY + cordLen
+        val potW = w * 0.11f
+        val potH = h * 0.044f
+
+        // Linki zawieszenia
+        drawLine(Color(0xFF6D4C41), pivot, Offset(anchorX - potW * 0.42f, potTopY), 2.2f)
+        drawLine(Color(0xFF6D4C41), pivot, Offset(anchorX + potW * 0.42f, potTopY), 2.2f)
+
+        // Bujne liście paproci / pędów
+        drawCircle(Color(0xFF388E3C), w * 0.045f, Offset(anchorX - w * 0.036f, potTopY - h * 0.004f))
+        drawCircle(Color(0xFF66BB6A), w * 0.042f, Offset(anchorX + w * 0.036f, potTopY - h * 0.004f))
+        drawCircle(Color(0xFF4CAF50), w * 0.048f, Offset(anchorX, potTopY - h * 0.014f))
+
+        // Opadające pędy zieleni
+        val vineL = Path().apply {
+            moveTo(anchorX - potW * 0.35f, potTopY)
+            quadraticTo(anchorX - potW * 0.65f, potTopY + h * 0.03f, anchorX - potW * 0.48f, potTopY + h * 0.055f)
+        }
+        val vineR = Path().apply {
+            moveTo(anchorX + potW * 0.35f, potTopY)
+            quadraticTo(anchorX + potW * 0.65f, potTopY + h * 0.03f, anchorX + potW * 0.48f, potTopY + h * 0.055f)
+        }
+        drawPath(vineL, Color(0xFF43A047), style = Stroke(4f, cap = StrokeCap.Round))
+        drawPath(vineR, Color(0xFF43A047), style = Stroke(4f, cap = StrokeCap.Round))
+
+        if (withAccents) {
+            val dotColor = if (pinkBlooms) Color(0xFFFF80AB) else Color(0xFFE53935)
+            drawCircle(dotColor, w * 0.013f, Offset(anchorX - potW * 0.46f, potTopY + h * 0.025f))
+            drawCircle(dotColor, w * 0.012f, Offset(anchorX + potW * 0.44f, potTopY + h * 0.030f))
+            drawCircle(Color(0xFFFFD54F), w * 0.009f, Offset(anchorX, potTopY - h * 0.018f))
+        }
+
+        // Doniczka terakotowa
+        val potBody = Path().apply {
+            moveTo(anchorX - potW * 0.46f, potTopY)
+            lineTo(anchorX + potW * 0.46f, potTopY)
+            lineTo(anchorX + potW * 0.32f, potTopY + potH)
+            lineTo(anchorX - potW * 0.32f, potTopY + potH)
+            close()
+        }
+        drawPath(potBody, brush = Brush.verticalGradient(listOf(Color(0xFFE07B4F), Color(0xFFB5512A))))
+        drawPath(potBody, color = outline, style = Stroke(2.2f, join = StrokeJoin.Round))
+        drawRoundRect(
+            color = Color(0xFFE88E63),
+            topLeft = Offset(anchorX - potW * 0.52f, potTopY - h * 0.006f),
+            size = Size(potW * 1.04f, h * 0.014f),
+            cornerRadius = CornerRadius(4f, 4f)
+        )
+        drawRoundRect(
+            color = outline,
+            topLeft = Offset(anchorX - potW * 0.52f, potTopY - h * 0.006f),
+            size = Size(potW * 1.04f, h * 0.014f),
+            cornerRadius = CornerRadius(4f, 4f),
+            style = Stroke(2f)
+        )
+    }
+}
+
+private fun DrawScope.drawChristmasWorkshopBackground(anim: Float, cache: SceneDrawCache) {
     val w = size.width
     val h = size.height
 
     // Ciepła drewniana ściana pracowni
-    drawRect(
-        brush = Brush.verticalGradient(
-            0.0f to Color(0xFF3E2216),
-            0.55f to Color(0xFF5D3321),
-            1.0f to Color(0xFF471A1A)
-        )
-    )
+    drawRect(brush = cache.bgBrush)
 
     // Deski w tle
     for (i in 1..7) {
@@ -629,25 +930,19 @@ private fun DrawScope.drawChristmasWorkshopBackground(anim: Float) {
         val t = i / 10f
         val bx = w * t
         val by = h * 0.055f + sin(t * Math.PI * 2.0).toFloat().let { kotlin.math.abs(it) } * h * 0.025f
-        val pulse = 0.65f + 0.35f * sin((anim * 6.28f) + i).toFloat()
+        val pulse = 0.65f + 0.35f * sin((anim * 6.28f) + i)
         val col = bulbColors[i % bulbColors.size]
         drawCircle(col.copy(alpha = 0.28f * pulse), radius = 18f, center = Offset(bx, by))
         drawCircle(col, radius = 6.5f, center = Offset(bx, by))
     }
 }
 
-private fun DrawScope.drawCatCafeBackground(anim: Float) {
+private fun DrawScope.drawCatCafeBackground(anim: Float, cache: SceneDrawCache) {
     val w = size.width
     val h = size.height
 
     // Ciepłe kremowe barwy kawiarni
-    drawRect(
-        brush = Brush.verticalGradient(
-            0.0f to Color(0xFFFFF8F0),
-            0.55f to Color(0xFFF3E2D0),
-            1.0f to Color(0xFF6D4C41)
-        )
-    )
+    drawRect(brush = cache.bgBrush)
 
     // Okno z kremową zasłonką i śpiącym kotem na parapecie!
     val winLeft = w * 0.60f
@@ -728,20 +1023,12 @@ private fun DrawScope.drawCatCafeBackground(anim: Float) {
     )
 }
 
-private fun DrawScope.drawFlowerShopBackground(anim: Float) {
+private fun DrawScope.drawFlowerShopBackground(anim: Float, cache: SceneDrawCache) {
     val w = size.width
     val h = size.height
 
     // 1. Rozświetlone niebo oranżerii (pastelowy róż, mięta i ciepły krem)
-    drawRect(
-        brush = Brush.verticalGradient(
-            0.0f to Color(0xFFFFE6EE),
-            0.22f to Color(0xFFE5FFF4),
-            0.46f to Color(0xFFFFF8EC),
-            0.72f to Color(0xFFECC6A8),
-            1.0f to Color(0xFF6B363C)
-        )
-    )
+    drawRect(brush = cache.bgBrush)
 
     // 2. Przeszklony łuk oranżerii w tle
     val winLeft = w * 0.15f
@@ -901,160 +1188,128 @@ private fun DrawScope.drawFlowerShopBackground(anim: Float) {
 
 private fun DrawScope.drawDecorationsOverlay(
     activeDecorations: Set<String>,
-    anim: Float
+    anim: Float,
+    cache: SceneDrawCache
 ) {
     val w = size.width
     val h = size.height
     val outline = Color(0xFF4A2511)
 
+    // Górny pas między kartami zamówień (..0.233h) a paskiem odkryć / planszą (0.310h..): 0.255h..0.308h
     if ("decor_bunting" in activeDecorations) {
         val buntingColors = listOf(Color(0xFFFF80AB), Color(0xFFFFD54F), Color(0xFF80DEEA), Color(0xFFA5D6A7))
-        // Lewy narożnik girlandy proporczyków
-        val leftRope = Path().apply {
-            moveTo(0f, h * 0.13f)
-            quadraticTo(w * 0.14f, h * 0.19f, w * 0.28f, h * 0.135f)
+        cache.buntingRope?.let { rope ->
+            drawPath(rope, color = outline, style = Stroke(3.2f, cap = StrokeCap.Round))
         }
-        drawPath(leftRope, color = outline, style = Stroke(3.5f, cap = StrokeCap.Round))
-        for (i in 0..3) {
-            val t = (i + 0.5f) / 4f
-            val fx = w * (0.02f + t * 0.24f)
-            val fy = h * (0.142f + sin(t * PI.toFloat()) * 0.026f)
-            val flag = Path().apply {
-                moveTo(fx - w * 0.025f, fy)
-                lineTo(fx + w * 0.025f, fy)
-                lineTo(fx, fy + h * 0.036f)
-                close()
-            }
-            drawPath(flag, buntingColors[i % buntingColors.size])
-            drawPath(flag, outline, style = Stroke(2.2f, join = StrokeJoin.Round))
+        cache.buntingFlags.forEach { (flagPath, idx) ->
+            drawPath(flagPath, buntingColors[idx % buntingColors.size])
+            drawPath(flagPath, outline, style = Stroke(2.0f, join = StrokeJoin.Round))
         }
-
-        // Prawy narożnik girlandy proporczyków + złote serduszko
-        val rightRope = Path().apply {
-            moveTo(w * 0.72f, h * 0.135f)
-            quadraticTo(w * 0.86f, h * 0.19f, w, h * 0.13f)
+        cache.buntingCharm?.let { charm ->
+            drawLine(Color(0xFFD97706), Offset(w * 0.50f, h * 0.258f), Offset(w * 0.50f, h * 0.281f), 2.2f)
+            drawPath(charm, Color(0xFFFFD54F))
+            drawPath(charm, outline, style = Stroke(1.8f, join = StrokeJoin.Round))
         }
-        drawPath(rightRope, color = outline, style = Stroke(3.5f, cap = StrokeCap.Round))
-        for (i in 0..3) {
-            val t = (i + 0.5f) / 4f
-            val fx = w * (0.74f + t * 0.24f)
-            val fy = h * (0.142f + sin(t * PI.toFloat()) * 0.026f)
-            val flag = Path().apply {
-                moveTo(fx - w * 0.025f, fy)
-                lineTo(fx + w * 0.025f, fy)
-                lineTo(fx, fy + h * 0.036f)
-                close()
-            }
-            drawPath(flag, buntingColors[(i + 1) % buntingColors.size])
-            drawPath(flag, outline, style = Stroke(2.2f, join = StrokeJoin.Round))
-        }
-
-        // Złota zawieszka serduszko pod lewym łukiem
-        val charmCenter = Offset(w * 0.14f, h * 0.21f)
-        drawLine(Color(0xFFD97706), Offset(charmCenter.x, h * 0.165f), charmCenter, 2.5f)
-        val charm = Path().apply {
-            moveTo(charmCenter.x, charmCenter.y + w * 0.022f)
-            cubicTo(charmCenter.x - w * 0.026f, charmCenter.y + w * 0.004f, charmCenter.x - w * 0.024f, charmCenter.y - w * 0.018f, charmCenter.x, charmCenter.y - w * 0.004f)
-            cubicTo(charmCenter.x + w * 0.024f, charmCenter.y - w * 0.018f, charmCenter.x + w * 0.026f, charmCenter.y + w * 0.004f, charmCenter.x, charmCenter.y + w * 0.022f)
-            close()
-        }
-        drawPath(charm, Color(0xFFFFD54F))
-        drawPath(charm, outline, style = Stroke(2f, join = StrokeJoin.Round))
     }
 
     if ("decor_lights" in activeDecorations) {
         val bulbPalette = listOf(Color(0xFFFFE082), Color(0xFFFF8A65), Color(0xFFA5D6A7), Color(0xFFFFF59D))
-        // Górna girlanda lampek widoczna nad planszą (y = 0.16..0.22)
-        val mainCord = Path().apply {
-            moveTo(0f, h * 0.165f)
-            quadraticTo(w * 0.25f, h * 0.215f, w * 0.50f, h * 0.17f)
-            quadraticTo(w * 0.75f, h * 0.215f, w, h * 0.165f)
+        cache.lightsCord?.let { cord ->
+            drawPath(cord, color = Color(0xFF2E5A27), style = Stroke(3.6f, cap = StrokeCap.Round))
         }
-        drawPath(mainCord, color = Color(0xFF2E5A27), style = Stroke(4f, cap = StrokeCap.Round))
-        for (i in 0..10) {
-            val t = i / 10f
-            val bx = w * t
-            val by = h * 0.17f + kotlin.math.abs(sin(t * PI * 2.0)).toFloat() * h * 0.028f
-            val pulse = 0.62f + 0.38f * sin(anim * 2f * PI.toFloat() + i * 0.9f)
-            val col = bulbPalette[i % bulbPalette.size]
-            drawCircle(col.copy(alpha = 0.34f * pulse), radius = w * 0.032f, center = Offset(bx, by))
-            drawCircle(col, radius = w * 0.012f, center = Offset(bx, by))
+        cache.lightsCordPoints.forEachIndexed { idx, pt ->
+            val pulse = 0.62f + 0.38f * sin(anim * 2f * PI.toFloat() + idx * 0.9f)
+            val col = bulbPalette[idx % bulbPalette.size]
+            drawCircle(col.copy(alpha = 0.36f * pulse), radius = w * 0.028f, center = pt)
+            drawCircle(col, radius = w * 0.011f, center = pt)
         }
+    }
 
-        // Dodatkowe światełka wzdłuż bocznych półek
-        listOf(0.05f, 0.11f, 0.17f, 0.83f, 0.89f, 0.95f).forEachIndexed { idx, lx ->
-            val ly = h * (0.28f + (idx % 2) * 0.04f)
-            val pulse = 0.65f + 0.35f * sin(anim * 2f * PI.toFloat() + idx * 1.3f)
-            val col = bulbPalette[(idx + 2) % bulbPalette.size]
-            drawCircle(col.copy(alpha = 0.32f * pulse), radius = w * 0.028f, center = Offset(w * lx, ly))
-            drawCircle(col, radius = w * 0.010f, center = Offset(w * lx, ly))
-        }
+    // Dolny drewniany parapet/półka poniżej planszy (0.794h) i nad paskiem boosterów: 0.796h..0.844h
+    val shelfY = h * 0.836f
+    if (cache.shelfWoodBrush != null) {
+        drawRect(
+            color = Color(0x36000000),
+            topLeft = Offset(0f, shelfY + h * 0.007f),
+            size = Size(w, h * 0.004f)
+        )
+        drawRect(
+            brush = cache.shelfWoodBrush,
+            topLeft = Offset(0f, shelfY),
+            size = Size(w, h * 0.008f)
+        )
+        drawLine(Color(0x66FFE8C2), Offset(0f, shelfY), Offset(w, shelfY), 1.8f)
     }
 
     if ("decor_flowers" in activeDecorations) {
-        fun drawCounterPlanter(cx: Float, cy: Float) {
-            // Łodyżki i listki
-            drawCircle(Color(0xFF4CAF50), w * 0.036f, Offset(cx - w * 0.025f, cy - h * 0.028f))
-            drawCircle(Color(0xFF388E3C), w * 0.034f, Offset(cx + w * 0.025f, cy - h * 0.026f))
-            // Słonecznik + lawenda
-            drawCircle(Color(0xFFFFCA28), w * 0.026f, Offset(cx - w * 0.024f, cy - h * 0.042f))
-            drawCircle(Color(0xFF5D3212), w * 0.011f, Offset(cx - w * 0.024f, cy - h * 0.042f))
-            drawCircle(Color(0xFF9C4DCC), w * 0.018f, Offset(cx + w * 0.024f, cy - h * 0.046f))
-            drawCircle(Color(0xFFBA68C8), w * 0.015f, Offset(cx + w * 0.030f, cy - h * 0.035f))
-            drawCircle(Color(0xFFFF80AB), w * 0.018f, Offset(cx, cy - h * 0.036f))
-            // Drewniana skrzynka donicy
+        fun drawShelfFlowerBox(cx: Float, baseY: Float, paletteFlip: Boolean) {
+            val boxW = w * 0.105f
+            val boxH = h * 0.017f
+            // Listki i łodygi nad skrzynką (wszystko w pasie 0.800h..0.838h)
+            drawCircle(Color(0xFF4CAF50), w * 0.022f, Offset(cx - w * 0.020f, baseY - h * 0.020f))
+            drawCircle(Color(0xFF388E3C), w * 0.021f, Offset(cx + w * 0.020f, baseY - h * 0.019f))
+            drawCircle(Color(0xFF66BB6A), w * 0.020f, Offset(cx, baseY - h * 0.023f))
+            // Kwiatuszki
+            val leftPetal = if (paletteFlip) Color(0xFFFF80AB) else Color(0xFFFFCA28)
+            val midPetal = if (paletteFlip) Color(0xFFFFCA28) else Color(0xFFFF80AB)
+            val rightPetal = if (paletteFlip) Color(0xFFBA68C8) else Color(0xFF9C4DCC)
+            drawCircle(leftPetal, w * 0.015f, Offset(cx - w * 0.022f, baseY - h * 0.028f))
+            drawCircle(Color(0xFF5D3212), w * 0.006f, Offset(cx - w * 0.022f, baseY - h * 0.028f))
+            drawCircle(midPetal, w * 0.015f, Offset(cx, baseY - h * 0.031f))
+            drawCircle(rightPetal, w * 0.014f, Offset(cx + w * 0.022f, baseY - h * 0.028f))
+            // Drewniana skrzynka donicy na półce
             drawRoundRect(
                 brush = Brush.verticalGradient(listOf(Color(0xFFD68D45), Color(0xFF8C4C1C))),
-                topLeft = Offset(cx - w * 0.06f, cy - h * 0.018f),
-                size = Size(w * 0.12f, h * 0.048f),
-                cornerRadius = CornerRadius(6f, 6f)
+                topLeft = Offset(cx - boxW * 0.5f, baseY - boxH),
+                size = Size(boxW, boxH),
+                cornerRadius = CornerRadius(4f, 4f)
             )
             drawRoundRect(
                 color = outline,
-                topLeft = Offset(cx - w * 0.06f, cy - h * 0.018f),
-                size = Size(w * 0.12f, h * 0.048f),
-                cornerRadius = CornerRadius(6f, 6f),
-                style = Stroke(2.5f)
+                topLeft = Offset(cx - boxW * 0.5f, baseY - boxH),
+                size = Size(boxW, boxH),
+                cornerRadius = CornerRadius(4f, 4f),
+                style = Stroke(2.0f)
             )
         }
-        drawCounterPlanter(w * 0.08f, h * 0.76f)
-        drawCounterPlanter(w * 0.92f, h * 0.76f)
+        drawShelfFlowerBox(w * 0.43f, shelfY + h * 0.002f, paletteFlip = false)
+        drawShelfFlowerBox(w * 0.57f, shelfY + h * 0.002f, paletteFlip = true)
     }
 
     if ("decor_cat" in activeDecorations) {
-        val cx = w * 0.18f
-        val cy = h * 0.79f
-        val breathe = sin(anim * 2f * PI.toFloat()) * (h * 0.003f)
+        val cx = w * 0.17f
+        val cy = shelfY - h * 0.008f
+        val breathe = sin(anim * 2f * PI.toFloat()) * (h * 0.0016f)
 
-        // Cień pod kotkiem
-        drawOval(Color(0x36000000), Offset(cx - w * 0.085f, cy + h * 0.012f), Size(w * 0.17f, h * 0.03f))
+        // Cień pod kotkiem na półce
+        drawOval(Color(0x36000000), Offset(cx - w * 0.068f, shelfY - h * 0.004f), Size(w * 0.136f, h * 0.010f))
         // Ogon zwinięty
-        drawArc(outline, 10f, 150f, false, Offset(cx - w * 0.02f, cy - h * 0.016f), Size(w * 0.105f, h * 0.042f), style = Stroke(8f, cap = StrokeCap.Round))
-        drawArc(Color(0xFFE68A3E), 10f, 150f, false, Offset(cx - w * 0.02f, cy - h * 0.016f), Size(w * 0.105f, h * 0.042f), style = Stroke(4.8f, cap = StrokeCap.Round))
+        drawArc(outline, 10f, 150f, false, Offset(cx - w * 0.012f, cy - h * 0.006f), Size(w * 0.080f, h * 0.018f), style = Stroke(6.2f, cap = StrokeCap.Round))
+        drawArc(Color(0xFFE68A3E), 10f, 150f, false, Offset(cx - w * 0.012f, cy - h * 0.006f), Size(w * 0.080f, h * 0.018f), style = Stroke(3.6f, cap = StrokeCap.Round))
 
         // Ciałko rudej kici z delikatnym oddechem
         drawOval(
-            brush = Brush.radialGradient(listOf(Color(0xFFFFD08A), Color(0xFFF2923F)), center = Offset(cx, cy - h * 0.01f), radius = w * 0.09f),
-            topLeft = Offset(cx - w * 0.075f, cy - h * 0.026f - breathe),
-            size = Size(w * 0.135f, h * 0.048f + breathe)
+            brush = Brush.radialGradient(listOf(Color(0xFFFFD08A), Color(0xFFF2923F)), center = Offset(cx, cy - h * 0.004f), radius = w * 0.07f),
+            topLeft = Offset(cx - w * 0.060f, cy - h * 0.013f - breathe),
+            size = Size(w * 0.108f, h * 0.022f + breathe)
         )
-        drawOval(outline, Offset(cx - w * 0.075f, cy - h * 0.026f - breathe), Size(w * 0.135f, h * 0.048f + breathe), style = Stroke(2.5f))
+        drawOval(outline, Offset(cx - w * 0.060f, cy - h * 0.013f - breathe), Size(w * 0.108f, h * 0.022f + breathe), style = Stroke(2.0f))
 
         // Główka z uszkami
-        val hx = cx - w * 0.045f
-        val hy = cy - h * 0.018f - breathe * 0.4f
-        val hr = w * 0.038f
-        val e1 = Path().apply { moveTo(hx - hr * 0.75f, hy - hr * 0.3f); lineTo(hx - hr * 0.65f, hy - hr * 1.25f); lineTo(hx - hr * 0.1f, hy - hr * 0.75f); close() }
-        val e2 = Path().apply { moveTo(hx + hr * 0.75f, hy - hr * 0.3f); lineTo(hx + hr * 0.65f, hy - hr * 1.25f); lineTo(hx + hr * 0.1f, hy - hr * 0.75f); close() }
-        drawPath(e1, Color(0xFFF2923F)); drawPath(e1, outline, style = Stroke(2f, join = StrokeJoin.Round))
-        drawPath(e2, Color(0xFFF2923F)); drawPath(e2, outline, style = Stroke(2f, join = StrokeJoin.Round))
+        val hx = cx - w * 0.036f
+        val hy = cy - h * 0.010f - breathe * 0.4f
+        val hr = minOf(w * 0.027f, h * 0.0125f)
+        val e1 = Path().apply { moveTo(hx - hr * 0.75f, hy - hr * 0.3f); lineTo(hx - hr * 0.65f, hy - hr * 1.2f); lineTo(hx - hr * 0.1f, hy - hr * 0.75f); close() }
+        val e2 = Path().apply { moveTo(hx + hr * 0.75f, hy - hr * 0.3f); lineTo(hx + hr * 0.65f, hy - hr * 1.2f); lineTo(hx + hr * 0.1f, hy - hr * 0.75f); close() }
+        drawPath(e1, Color(0xFFF2923F)); drawPath(e1, outline, style = Stroke(1.8f, join = StrokeJoin.Round))
+        drawPath(e2, Color(0xFFF2923F)); drawPath(e2, outline, style = Stroke(1.8f, join = StrokeJoin.Round))
         drawCircle(Color(0xFFF49D4B), hr, Offset(hx, hy))
-        drawCircle(outline, hr, Offset(hx, hy), style = Stroke(2.4f))
+        drawCircle(outline, hr, Offset(hx, hy), style = Stroke(2.0f))
         // Zamknięte oczko
-        drawLine(outline, Offset(hx - hr * 0.45f, hy), Offset(hx + hr * 0.15f, hy), 2f, StrokeCap.Round)
+        drawLine(outline, Offset(hx - hr * 0.45f, hy), Offset(hx + hr * 0.15f, hy), 1.8f, StrokeCap.Round)
 
-        // Małe unoszące się "zZz"
-        val floatZ = (anim * h * 0.022f) % (h * 0.022f)
+        // Małe unoszące się "zZz" mieszczące się w górnej części pasa półki (>= 0.796h)
+        val floatZ = (anim * h * 0.008f) % (h * 0.008f)
         fun drawMiniZ(zx: Float, zy: Float, sz: Float, alpha: Float) {
             val zPath = Path().apply {
                 moveTo(zx, zy)
@@ -1062,48 +1317,43 @@ private fun DrawScope.drawDecorationsOverlay(
                 lineTo(zx, zy + sz)
                 lineTo(zx + sz, zy + sz)
             }
-            drawPath(zPath, color = Color(0xFFFFF8E1).copy(alpha = alpha), style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(zPath, color = Color(0xFFFFF8E1).copy(alpha = alpha), style = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        drawMiniZ(hx - w * 0.01f, hy - h * 0.042f - floatZ * 0.5f, w * 0.016f, 0.85f)
-        drawMiniZ(hx + w * 0.015f, hy - h * 0.062f - floatZ, w * 0.021f, 0.65f)
+        drawMiniZ(hx - w * 0.006f, hy - hr * 1.45f - floatZ * 0.5f, w * 0.012f, 0.85f)
+        drawMiniZ(hx + w * 0.012f, hy - hr * 1.95f - floatZ, w * 0.015f, 0.65f)
     }
 
     if ("decor_gramophone" in activeDecorations) {
         val gx = w * 0.83f
-        val gy = h * 0.78f
+        val gy = h * 0.824f
 
-        // Drewniana skrzynka pozytywki na ladzie
+        // Drewniana skrzynka pozytywki na półce
         drawRoundRect(
             brush = Brush.verticalGradient(listOf(Color(0xFFD68D45), Color(0xFF7D4016))),
-            topLeft = Offset(gx - w * 0.065f, gy),
-            size = Size(w * 0.13f, h * 0.042f),
-            cornerRadius = CornerRadius(6f, 6f)
+            topLeft = Offset(gx - w * 0.052f, gy),
+            size = Size(w * 0.104f, h * 0.016f),
+            cornerRadius = CornerRadius(4f, 4f)
         )
-        drawRoundRect(outline, Offset(gx - w * 0.065f, gy), Size(w * 0.13f, h * 0.042f), CornerRadius(6f, 6f), style = Stroke(2.5f))
+        drawRoundRect(outline, Offset(gx - w * 0.052f, gy), Size(w * 0.104f, h * 0.016f), CornerRadius(4f, 4f), style = Stroke(2.0f))
 
         // Złota mosiężna tuba gramofonu
-        val horn = Path().apply {
-            moveTo(gx + w * 0.02f, gy)
-            quadraticTo(gx + w * 0.03f, gy - h * 0.035f, gx - w * 0.005f, gy - h * 0.044f)
-            lineTo(gx - w * 0.06f, gy - h * 0.066f)
-            lineTo(gx - w * 0.065f, gy - h * 0.022f)
-            lineTo(gx - w * 0.005f, gy - h * 0.032f)
-            quadraticTo(gx + w * 0.012f, gy - h * 0.025f, gx + w * 0.005f, gy)
-            close()
+        val horn = cache.gramophoneHorn
+        val hornBrush = cache.gramophoneHornBrush
+        if (horn != null && hornBrush != null) {
+            drawPath(horn, brush = hornBrush)
+            drawPath(horn, color = outline, style = Stroke(1.9f, join = StrokeJoin.Round))
         }
-        drawPath(horn, brush = Brush.linearGradient(listOf(Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFB45309)), start = Offset(gx - w * 0.06f, gy - h * 0.06f), end = Offset(gx + w * 0.02f, gy)))
-        drawPath(horn, color = outline, style = Stroke(2.2f, join = StrokeJoin.Round))
 
-        // Unoszące się złote nutki muzyczne
-        val noteLift1 = (anim * h * 0.04f)
-        val noteLift2 = (((anim + 0.5f) % 1f) * h * 0.04f)
+        // Unoszące się złote nutki muzyczne w obrębie pasa półki (>= 0.796h)
+        val noteLift1 = anim * h * 0.010f
+        val noteLift2 = ((anim + 0.5f) % 1f) * h * 0.010f
         fun drawNote(nx: Float, ny: Float, alpha: Float) {
             val col = Color(0xFFFFE082).copy(alpha = alpha)
-            drawCircle(col, w * 0.010f, Offset(nx, ny))
-            drawLine(col, Offset(nx + w * 0.008f, ny), Offset(nx + w * 0.008f, ny - h * 0.025f), 2.4f, StrokeCap.Round)
-            drawLine(col, Offset(nx + w * 0.008f, ny - h * 0.025f), Offset(nx + w * 0.022f, ny - h * 0.020f), 2.4f, StrokeCap.Round)
+            drawCircle(col, w * 0.0075f, Offset(nx, ny))
+            drawLine(col, Offset(nx + w * 0.006f, ny), Offset(nx + w * 0.006f, ny - h * 0.011f), 2.0f, StrokeCap.Round)
+            drawLine(col, Offset(nx + w * 0.006f, ny - h * 0.011f), Offset(nx + w * 0.016f, ny - h * 0.008f), 2.0f, StrokeCap.Round)
         }
-        drawNote(gx - w * 0.045f, gy - h * 0.075f - noteLift1, (1f - anim).coerceIn(0.2f, 1f))
-        drawNote(gx + w * 0.010f, gy - h * 0.065f - noteLift2, (1f - ((anim + 0.5f) % 1f)).coerceIn(0.2f, 1f))
+        drawNote(gx - w * 0.038f, gy - h * 0.014f - noteLift1, (1f - anim).coerceIn(0.25f, 1f))
+        drawNote(gx + w * 0.012f, gy - h * 0.011f - noteLift2, (1f - ((anim + 0.5f) % 1f)).coerceIn(0.25f, 1f))
     }
 }

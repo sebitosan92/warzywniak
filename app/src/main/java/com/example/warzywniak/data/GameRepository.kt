@@ -62,30 +62,56 @@ class GameRepository(context: Context) {
     }
 
     fun loadOrCreateBoardState(theme: ThemeConfig): BoardSaveState {
-        val raw = prefs.getString(boardKey(theme.id), null)
-        if (raw != null) {
-            parseBoardState(raw, theme)?.let { return it }
+        val primaryRaw = prefs.getString(boardKey(theme.id), null)
+        val parsed = primaryRaw?.let { parseBoardState(it, theme) }
+            ?: prefs.getString(backupKey(boardKey(theme.id)), null)?.let { parseBoardState(it, theme) }
+
+        val wallet = loadOrMigrateSharedWallet()
+        if (parsed != null) {
+            return applySharedWallet(parsed, wallet)
         }
-        val initial = GameEngine.createInitialBoardState(
-            theme = theme,
-            tutorialAlreadyDone = isTutorialCompleted()
+        val initial = applySharedWallet(
+            GameEngine.createInitialBoardState(
+                theme = theme,
+                tutorialAlreadyDone = isTutorialCompleted()
+            ),
+            wallet
         )
         saveBoardState(initial)
         return initial
     }
 
     fun resetBoardState(theme: ThemeConfig): BoardSaveState {
-        val fresh = GameEngine.createInitialBoardState(
-            theme = theme,
-            tutorialAlreadyDone = isTutorialCompleted()
+        val wallet = loadOrMigrateSharedWallet()
+        val fresh = applySharedWallet(
+            GameEngine.createInitialBoardState(
+                theme = theme,
+                tutorialAlreadyDone = isTutorialCompleted()
+            ),
+            wallet
         )
         saveBoardState(fresh)
         return fresh
     }
 
     fun saveBoardState(state: BoardSaveState) {
+        val key = boardKey(state.themeId)
+        val prevRaw = prefs.getString(key, null)
         val json = serializeBoardState(state)
-        prefs.edit().putString(boardKey(state.themeId), json).apply()
+        val wallet = extractSharedWallet(state)
+        val walletJson = serializeSharedWallet(wallet)
+        val prevWalletRaw = prefs.getString(KEY_SHARED_WALLET, null)
+
+        val editor = prefs.edit()
+        if (!prevRaw.isNullOrBlank() && prevRaw != json && isValidJsonObject(prevRaw)) {
+            editor.putString(backupKey(key), prevRaw)
+        }
+        if (!prevWalletRaw.isNullOrBlank() && prevWalletRaw != walletJson && isValidJsonObject(prevWalletRaw)) {
+            editor.putString(backupKey(KEY_SHARED_WALLET), prevWalletRaw)
+        }
+        editor.putString(key, json)
+            .putString(KEY_SHARED_WALLET, walletJson)
+            .apply()
     }
 
     fun isThemeFinalCompleted(themeId: String): Boolean {
@@ -113,7 +139,14 @@ class GameRepository(context: Context) {
         }
 
     fun loadCozyProfile(): CozyProfileState {
-        val raw = prefs.getString(KEY_COZY_PROFILE, null) ?: return CozyProfileState()
+        val primaryRaw = prefs.getString(KEY_COZY_PROFILE, null)
+        val raw = primaryRaw?.takeIf { isValidJsonObject(it) }
+            ?: prefs.getString(backupKey(KEY_COZY_PROFILE), null)
+            ?: return CozyProfileState()
+        return parseCozyProfile(raw) ?: CozyProfileState()
+    }
+
+    private fun parseCozyProfile(raw: String): CozyProfileState? {
         return try {
             val obj = JSONObject(raw)
             CozyProfileState(
@@ -126,15 +159,19 @@ class GameRepository(context: Context) {
                 totalBubblesPopped = obj.optInt("totalBubblesPopped", 0).coerceAtLeast(0),
                 totalTreasuresDug = obj.optInt("totalTreasuresDug", 0).coerceAtLeast(0),
                 totalLoveNotesRead = obj.optInt("totalLoveNotesRead", 0).coerceAtLeast(0),
-                highestComboEver = obj.optInt("highestComboEver", 0).coerceAtLeast(0)
+                highestComboEver = obj.optInt("highestComboEver", 0).coerceAtLeast(0),
+                unlockedLoveNotes = parseStringList(obj.optJSONArray("unlockedLoveNotes")),
+                customLoveNotes = parseStringList(obj.optJSONArray("customLoveNotes"))
             )
         } catch (_: Exception) {
-            CozyProfileState()
+            null
         }
     }
 
     fun saveCozyProfile(profile: CozyProfileState) {
+        val prevRaw = prefs.getString(KEY_COZY_PROFILE, null)
         val json = JSONObject().apply {
+            put("schemaVersion", SCHEMA_VERSION)
             put("ownedDecorations", JSONArray(profile.ownedDecorations.toList()))
             put("activeDecorations", JSONArray(profile.activeDecorations.toList()))
             put("unlockedAchievements", JSONArray(profile.unlockedAchievements.toList()))
@@ -145,8 +182,14 @@ class GameRepository(context: Context) {
             put("totalTreasuresDug", profile.totalTreasuresDug)
             put("totalLoveNotesRead", profile.totalLoveNotesRead)
             put("highestComboEver", profile.highestComboEver)
+            put("unlockedLoveNotes", JSONArray(profile.unlockedLoveNotes))
+            put("customLoveNotes", JSONArray(profile.customLoveNotes))
         }.toString()
-        prefs.edit().putString(KEY_COZY_PROFILE, json).apply()
+        val editor = prefs.edit()
+        if (!prevRaw.isNullOrBlank() && prevRaw != json && isValidJsonObject(prevRaw)) {
+            editor.putString(backupKey(KEY_COZY_PROFILE), prevRaw)
+        }
+        editor.putString(KEY_COZY_PROFILE, json).apply()
     }
 
     private fun parseStringSet(arr: JSONArray?): Set<String> {
@@ -157,6 +200,23 @@ class GameRepository(context: Context) {
             if (value.isNotBlank()) result.add(value)
         }
         return result
+    }
+
+    private fun parseStringList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val result = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            val value = arr.optString(i, "")
+            if (value.isNotBlank()) result.add(value)
+        }
+        return result
+    }
+
+    private fun isValidJsonObject(raw: String): Boolean = try {
+        JSONObject(raw)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun serializeBoardState(state: BoardSaveState): String {
@@ -214,7 +274,13 @@ class GameRepository(context: Context) {
             put("pricingLevel", state.shopUpgrades.pricingLevel)
             put("luckyMergeLevel", state.shopUpgrades.luckyMergeLevel)
         }
+        val stageStarsObj = JSONObject().apply {
+            state.stageStars.forEach { (stageNum, stars) ->
+                put(stageNum.toString(), stars.coerceIn(1, 3))
+            }
+        }
         return JSONObject().apply {
+            put("schemaVersion", SCHEMA_VERSION)
             put("themeId", state.themeId)
             put("boardSize", state.boardSize)
             put("grid", gridArr)
@@ -255,6 +321,7 @@ class GameRepository(context: Context) {
             put("bubbleIndex", state.bubbleIndex ?: JSONObject.NULL)
             put("bubbleLevel", state.bubbleLevel)
             put("bubbleMovesLeft", state.bubbleMovesLeft)
+            put("stageStars", stageStarsObj)
         }.toString()
     }
 
@@ -503,6 +570,23 @@ class GameRepository(context: Context) {
             val maxEnergy = obj.optInt("maxEnergy", 50).coerceAtLeast(10)
             val energy = obj.optInt("energy", 50).coerceIn(0, maxOf(maxEnergy, 100))
 
+            val stageStarsObj = obj.optJSONObject("stageStars")
+            val stageStars: Map<Int, Int> = if (stageStarsObj != null) {
+                buildMap {
+                    val keys = stageStarsObj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val stageNum = key.toIntOrNull()
+                        val stars = stageStarsObj.optInt(key, 0)
+                        if (stageNum != null && stageNum in 1..GameEngine.TOTAL_STAGES && stars in 1..3) {
+                            put(stageNum, stars)
+                        }
+                    }
+                }
+            } else {
+                emptyMap()
+            }
+
             BoardSaveState(
                 themeId = theme.id,
                 boardSize = boardSize,
@@ -526,7 +610,10 @@ class GameRepository(context: Context) {
                 stageTarget = stageTarget,
                 stageMovesUsed = obj.optInt("stageMovesUsed", 0).coerceAtLeast(0),
                 stageParMoves = obj.optInt("stageParMoves", GameEngine.stageParMovesFor(stageIndex)).coerceAtLeast(1),
-                totalStarsEarned = obj.optInt("totalStarsEarned", 0).coerceAtLeast(0),
+                totalStarsEarned = GameEngine.totalStarsFromMap(
+                    stageStars,
+                    obj.optInt("totalStarsEarned", 0).coerceAtLeast(0)
+                ),
                 lastStageStars = obj.optInt("lastStageStars", 3).coerceIn(1, 3),
                 spawnMultiplier = spawnMultiplier,
                 x3SpawnsLeft = x3SpawnsLeft,
@@ -543,22 +630,206 @@ class GameRepository(context: Context) {
                 ladybugMovesLeft = ladybugMovesLeft,
                 bubbleIndex = bubbleIndex,
                 bubbleLevel = bubbleLevel,
-                bubbleMovesLeft = bubbleMovesLeft
+                bubbleMovesLeft = bubbleMovesLeft,
+                stageStars = stageStars
             )
         } catch (_: Exception) {
             null
         }
     }
 
+    private data class SharedWallet(
+        val coins: Int = 0,
+        val gems: Int = 15,
+        val energy: Int = 50,
+        val maxEnergy: Int = 50,
+        val lastEnergyTimestampMs: Long = 0L,
+        val freeWheelSpins: Int = 1,
+        val shovelBoosterCount: Int = 2,
+        val wateringBoosterCount: Int = 1,
+        val fertilizerBoosterCount: Int = 2,
+        val dailyHarvestProgress: Int = 0,
+        val dailyHarvestTarget: Int = 50,
+        val dailyEpochDay: Long = 0L,
+        val shopUpgrades: ShopUpgrades = ShopUpgrades()
+    )
+
+    private fun extractSharedWallet(state: BoardSaveState): SharedWallet = SharedWallet(
+        coins = state.coins,
+        gems = state.gems,
+        energy = state.energy,
+        maxEnergy = state.maxEnergy,
+        lastEnergyTimestampMs = state.lastEnergyTimestampMs,
+        freeWheelSpins = state.freeWheelSpins,
+        shovelBoosterCount = state.shovelBoosterCount,
+        wateringBoosterCount = state.wateringBoosterCount,
+        fertilizerBoosterCount = state.fertilizerBoosterCount,
+        dailyHarvestProgress = state.dailyHarvestProgress,
+        dailyHarvestTarget = state.dailyHarvestTarget,
+        dailyEpochDay = state.dailyEpochDay,
+        shopUpgrades = state.shopUpgrades
+    )
+
+    private fun applySharedWallet(state: BoardSaveState, wallet: SharedWallet): BoardSaveState =
+        state.copy(
+            coins = wallet.coins,
+            gems = wallet.gems,
+            energy = wallet.energy,
+            maxEnergy = wallet.maxEnergy,
+            lastEnergyTimestampMs = wallet.lastEnergyTimestampMs,
+            freeWheelSpins = wallet.freeWheelSpins,
+            shovelBoosterCount = wallet.shovelBoosterCount,
+            wateringBoosterCount = wallet.wateringBoosterCount,
+            fertilizerBoosterCount = wallet.fertilizerBoosterCount,
+            dailyHarvestProgress = wallet.dailyHarvestProgress,
+            dailyHarvestTarget = wallet.dailyHarvestTarget,
+            dailyEpochDay = wallet.dailyEpochDay,
+            shopUpgrades = wallet.shopUpgrades,
+            spawnMultiplier = if (wallet.coins >= GameEngine.MULTIPLIER_X2_COST) state.spawnMultiplier else 1
+        )
+
+    private fun serializeSharedWallet(wallet: SharedWallet): String = JSONObject().apply {
+        put("schemaVersion", SCHEMA_VERSION)
+        put("coins", wallet.coins)
+        put("gems", wallet.gems)
+        put("energy", wallet.energy)
+        put("maxEnergy", wallet.maxEnergy)
+        put("lastEnergyTimestampMs", wallet.lastEnergyTimestampMs)
+        put("freeWheelSpins", wallet.freeWheelSpins)
+        put("shovelBoosterCount", wallet.shovelBoosterCount)
+        put("wateringBoosterCount", wallet.wateringBoosterCount)
+        put("fertilizerBoosterCount", wallet.fertilizerBoosterCount)
+        put("dailyHarvestProgress", wallet.dailyHarvestProgress)
+        put("dailyHarvestTarget", wallet.dailyHarvestTarget)
+        put("dailyEpochDay", wallet.dailyEpochDay)
+        put("shopUpgrades", JSONObject().apply {
+            put("backpackLevel", wallet.shopUpgrades.backpackLevel)
+            put("basketLevel", wallet.shopUpgrades.basketLevel)
+            put("pricingLevel", wallet.shopUpgrades.pricingLevel)
+            put("luckyMergeLevel", wallet.shopUpgrades.luckyMergeLevel)
+        })
+    }.toString()
+
+    private fun parseSharedWallet(raw: String): SharedWallet? = try {
+        val obj = JSONObject(raw)
+        val upgradesObj = obj.optJSONObject("shopUpgrades")
+        val shopUpgrades = if (upgradesObj != null) {
+            ShopUpgrades(
+                backpackLevel = upgradesObj.optInt("backpackLevel", 0)
+                    .coerceIn(0, GameEngine.BACKPACK_UPGRADE_COSTS.size),
+                basketLevel = upgradesObj.optInt("basketLevel", 0)
+                    .coerceIn(0, GameEngine.BASKET_UPGRADE_COSTS.size),
+                pricingLevel = upgradesObj.optInt("pricingLevel", 0)
+                    .coerceIn(0, GameEngine.PRICING_UPGRADE_COSTS.size),
+                luckyMergeLevel = upgradesObj.optInt("luckyMergeLevel", 0)
+                    .coerceIn(0, GameEngine.LUCKY_UPGRADE_COSTS.size)
+            )
+        } else {
+            ShopUpgrades()
+        }
+        val maxEnergy = obj.optInt("maxEnergy", 50).coerceAtLeast(10)
+        SharedWallet(
+            coins = obj.optInt("coins", 0).coerceAtLeast(0),
+            gems = obj.optInt("gems", 15).coerceAtLeast(0),
+            energy = obj.optInt("energy", 50).coerceIn(0, maxOf(maxEnergy, 100)),
+            maxEnergy = maxEnergy,
+            lastEnergyTimestampMs = obj.optLong("lastEnergyTimestampMs", 0L).coerceAtLeast(0L),
+            freeWheelSpins = obj.optInt("freeWheelSpins", 1).coerceAtLeast(0),
+            shovelBoosterCount = obj.optInt("shovelBoosterCount", 2).coerceAtLeast(0),
+            wateringBoosterCount = obj.optInt("wateringBoosterCount", 1).coerceAtLeast(0),
+            fertilizerBoosterCount = obj.optInt("fertilizerBoosterCount", 2).coerceAtLeast(0),
+            dailyHarvestProgress = obj.optInt("dailyHarvestProgress", 0).coerceAtLeast(0),
+            dailyHarvestTarget = obj.optInt("dailyHarvestTarget", 50).coerceAtLeast(1),
+            dailyEpochDay = obj.optLong("dailyEpochDay", 0L).coerceAtLeast(0L),
+            shopUpgrades = shopUpgrades
+        )
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun loadOrMigrateSharedWallet(): SharedWallet {
+        val existingRaw = prefs.getString(KEY_SHARED_WALLET, null)
+        val existingParsed = existingRaw?.let(::parseSharedWallet)
+            ?: prefs.getString(backupKey(KEY_SHARED_WALLET), null)?.let(::parseSharedWallet)
+        if (existingParsed != null) return existingParsed
+
+        val existingBoards = ThemeCatalog.allThemes.mapNotNull { theme ->
+            val raw = prefs.getString(boardKey(theme.id), null)
+            raw?.let { parseBoardState(it, theme) }
+                ?: prefs.getString(backupKey(boardKey(theme.id)), null)?.let { parseBoardState(it, theme) }
+        }
+        if (existingBoards.isEmpty()) {
+            return SharedWallet()
+        }
+
+        val activeBoards = existingBoards.filter {
+            it.totalMerges > 0 || it.completedOrdersCount > 0 || it.coins > 0 ||
+                it.stageIndex > 0 || it.highestDiscoveredLevel > 1 ||
+                it.shopUpgrades != ShopUpgrades()
+        }.ifEmpty { listOf(existingBoards.first()) }
+
+        val mergedWallet = if (activeBoards.size == 1) {
+            extractSharedWallet(activeBoards.first())
+        } else {
+            val totalCoins = activeBoards.sumOf { it.coins }
+            val gems = mergeCounterWithDefault(activeBoards.map { it.gems }, defaultValue = 15)
+            val freeSpins = mergeCounterWithDefault(activeBoards.map { it.freeWheelSpins }, defaultValue = 1)
+            val shovels = mergeCounterWithDefault(activeBoards.map { it.shovelBoosterCount }, defaultValue = 2)
+            val waterings = mergeCounterWithDefault(activeBoards.map { it.wateringBoosterCount }, defaultValue = 1)
+            val fertilizers = mergeCounterWithDefault(activeBoards.map { it.fertilizerBoosterCount }, defaultValue = 2)
+            val upgrades = ShopUpgrades(
+                backpackLevel = activeBoards.maxOf { it.shopUpgrades.backpackLevel },
+                basketLevel = activeBoards.maxOf { it.shopUpgrades.basketLevel },
+                pricingLevel = activeBoards.maxOf { it.shopUpgrades.pricingLevel },
+                luckyMergeLevel = activeBoards.maxOf { it.shopUpgrades.luckyMergeLevel }
+            )
+            val latestEpoch = activeBoards.maxOf { it.dailyEpochDay }
+            val dailyProgress = activeBoards
+                .filter { it.dailyEpochDay == latestEpoch }
+                .maxOfOrNull { it.dailyHarvestProgress } ?: 0
+            val energySource = activeBoards.maxByOrNull { it.energy } ?: activeBoards.first()
+
+            SharedWallet(
+                coins = totalCoins,
+                gems = gems,
+                energy = activeBoards.maxOf { it.energy },
+                maxEnergy = activeBoards.maxOf { it.maxEnergy },
+                lastEnergyTimestampMs = if (energySource.energy >= energySource.maxEnergy) 0L else energySource.lastEnergyTimestampMs,
+                freeWheelSpins = freeSpins,
+                shovelBoosterCount = shovels,
+                wateringBoosterCount = waterings,
+                fertilizerBoosterCount = fertilizers,
+                dailyHarvestProgress = dailyProgress,
+                dailyHarvestTarget = activeBoards.maxOf { it.dailyHarvestTarget },
+                dailyEpochDay = latestEpoch,
+                shopUpgrades = upgrades
+            )
+        }
+
+        prefs.edit().putString(KEY_SHARED_WALLET, serializeSharedWallet(mergedWallet)).apply()
+        return mergedWallet
+    }
+
+    private fun mergeCounterWithDefault(values: List<Int>, defaultValue: Int): Int {
+        if (values.isEmpty()) return defaultValue
+        val maxVal = values.max()
+        val extraSurplus = values.sumOf { (it - defaultValue).coerceAtLeast(0) } -
+            (maxVal - defaultValue).coerceAtLeast(0)
+        return maxVal + extraSurplus.coerceAtLeast(0)
+    }
+
     private fun boardKey(themeId: String): String = "board_state_$themeId"
+    private fun backupKey(baseKey: String): String = "${baseKey}_bak"
 
     companion object {
+        private const val SCHEMA_VERSION = 2
         private const val PREFS_NAME = "polacz_w_pare_save_v1"
         private const val KEY_ACTIVE_THEME = "active_theme_id"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         private const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
         private const val KEY_COZY_PROFILE = "cozy_profile_v1"
+        private const val KEY_SHARED_WALLET = "shared_wallet_v1"
         private const val KEY_GITHUB_REPO = "github_repo_slug"
     }
 }

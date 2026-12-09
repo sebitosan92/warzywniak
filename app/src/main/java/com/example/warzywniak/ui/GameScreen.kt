@@ -116,6 +116,7 @@ import com.example.warzywniak.ui.components.ItemInspectDialog
 import com.example.warzywniak.ui.components.LoveNoteDialog
 import com.example.warzywniak.ui.components.MergeBoard
 import com.example.warzywniak.ui.components.ShopDialog
+import com.example.warzywniak.ui.components.StageChapterMapDialog
 import com.example.warzywniak.ui.components.StageRewardDialog
 import com.example.warzywniak.ui.components.ThemePickerDialog
 import com.example.warzywniak.ui.components.WheelOfFortuneDialog
@@ -134,7 +135,8 @@ fun GameScreen(viewModel: GameViewModel) {
         ThemeSceneBackground(
             themeId = theme.id,
             activeDecorations = state.cozyProfile.activeDecorations,
-            isGreenhouseStage = state.isGreenhouseStage
+            isGreenhouseStage = state.isGreenhouseStage,
+            onDecorationTap = viewModel::onDecorationTapped
         )
 
         Column(
@@ -150,6 +152,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 onOpenInfo = viewModel::openInfoDialog,
                 onOpenAchievements = viewModel::openAchievementsDialog,
                 onOpenThemePicker = viewModel::openThemePicker,
+                onOpenStageMap = viewModel::openStageMapDialog,
                 onToggleSound = viewModel::toggleSound,
                 onOpenShop = { viewModel.openShopDialog(0) },
                 onClaimReward = viewModel::onClaimStageReward
@@ -273,6 +276,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         revealedIndices = state.revealedIndices,
                         particleBurstCell = state.particleBurstCell,
                         particleBurstNonce = state.particleBurstNonce,
+                        particleBurstIsIce = state.particleBurstIsIce,
                         coinPopupCell = state.coinPopupCell,
                         coinPopupAmount = state.coinPopupAmount,
                         coinPopupNonce = state.coinPopupNonce,
@@ -323,6 +327,60 @@ fun GameScreen(viewModel: GameViewModel) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            if (state.activeBooster != null || state.isBoardFull || state.isDeleteMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 3.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    if (state.activeBooster != null) {
+                        GlossyPillButton(
+                            onClick = viewModel::onCancelBooster,
+                            topColor = CasualColors.AmberTop,
+                            bottomColor = CasualColors.AmberBottom,
+                            borderColor = CasualColors.GoldLight,
+                            cornerRadius = 9.dp,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                CasualShadowText(text = "Anuluj booster", fontSize = 9.5.sp)
+                            }
+                        }
+                    } else {
+                        GlossyPillButton(
+                            onClick = viewModel::toggleDeleteMode,
+                            topColor = CasualColors.RedTop,
+                            bottomColor = CasualColors.RedBottom,
+                            borderColor = CasualColors.GoldLight,
+                            cornerRadius = 9.dp,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                CasualShadowText(
+                                    text = if (state.isDeleteMode) "Anuluj" else "Usuń",
+                                    fontSize = 9.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 5. Pasek akcji: Energia | Mnożnik x1/x2 | 3 Boostery (Łopatka, Konewka, Nawóz)
             ActionBoosterBar(
                 state = state,
@@ -333,16 +391,14 @@ fun GameScreen(viewModel: GameViewModel) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 6. Dolny 5-elementowy dok sterowania: Plecak | Sklep | Generator | Stragan | Koło
+            // 6. Dolny 5-elementowy dok sterowania: Plecak | Sklep | Generator | Wystrój | Koło
             GeneratorFooter(
                 state = state,
                 onGeneratorClick = viewModel::onGeneratorClicked,
                 onOpenBackpack = viewModel::openBackpackDialog,
                 onStoreSelected = viewModel::onStoreSelectedInBackpack,
                 onOpenShop = { tab -> viewModel.openShopDialog(tab) },
-                onOpenWheel = viewModel::openWheelDialog,
-                onToggleDeleteMode = viewModel::toggleDeleteMode,
-                onCancelBooster = viewModel::onCancelBooster
+                onOpenWheel = viewModel::openWheelDialog
             )
         }
 
@@ -394,6 +450,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 coins = state.boardState.coins,
                 gems = state.boardState.gems,
                 freeWheelSpins = state.boardState.freeWheelSpins,
+                lastEnergyTimestampMs = state.boardState.lastEnergyTimestampMs,
                 onRefillCoins = viewModel::onRefillEnergyCoins,
                 onRefillGems = viewModel::onRefillEnergyGems,
                 onOpenWheel = viewModel::openWheelDialog,
@@ -447,7 +504,21 @@ fun GameScreen(viewModel: GameViewModel) {
             AchievementsDialog(
                 cozyProfile = state.cozyProfile,
                 onClaimAchievement = viewModel::onClaimAchievement,
+                onSaveCustomLoveNote = viewModel::onSaveCustomLoveNote,
                 onDismiss = viewModel::closeAchievementsDialog
+            )
+        }
+
+        if (state.showStageMapDialog) {
+            StageChapterMapDialog(
+                currentStageIndex = state.boardState.stageIndex,
+                stageStars = state.boardState.stageStars,
+                totalStarsEarned = state.boardState.totalStarsEarned,
+                onOpenThemePicker = {
+                    viewModel.closeStageMapDialog()
+                    viewModel.openThemePicker()
+                },
+                onDismiss = viewModel::closeStageMapDialog
             )
         }
 
@@ -541,6 +612,7 @@ private fun TopHeaderBar(
     onOpenInfo: () -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenThemePicker: () -> Unit,
+    onOpenStageMap: () -> Unit,
     onToggleSound: () -> Unit,
     onOpenShop: () -> Unit,
     onClaimReward: () -> Unit
@@ -563,16 +635,20 @@ private fun TopHeaderBar(
     val canClaim = state.canClaimStageReward
     val bonusCoins = GameEngine.stageBonusCoinsFor(board.stageIndex)
 
-    val pulseTransition = rememberInfiniteTransition(label = "stage_claim_pulse")
-    val claimScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (canClaim) 1.035f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(580, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "claim_scale"
-    )
+    val claimScale = if (canClaim) {
+        val pulseTransition = rememberInfiniteTransition(label = "stage_claim_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.035f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(580, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "claim_scale"
+        ).value
+    } else {
+        1f
+    }
 
     val fillFraction by animateFloatAsState(
         targetValue = (board.stageProgress.toFloat() / board.stageTarget.coerceAtLeast(1)).coerceIn(0f, 1f),
@@ -618,7 +694,7 @@ private fun TopHeaderBar(
                     bottomColor = CasualColors.AmberBottom,
                     ringColor = CasualColors.GoldLight,
                     size = 34.dp,
-                    modifier = Modifier.semantics { contentDescription = "Album Kolekcji" }
+                    modifier = Modifier.semantics { contentDescription = "Osiągnięcia i Wspomnienia" }
                 ) {
                     Box(
                         modifier = Modifier
@@ -738,7 +814,7 @@ private fun TopHeaderBar(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Wiersz 2: Wstęga Świata, Etapu i Rozdziału + Gwiazdki + Pasek postępu / ODBIERZ ETAP!
+        // Wiersz 2: Wstęga Świata (wybór planszy) + Etap i Rozdział (Mapa 50 Etapów)
         WoodGoldPanel(
             cornerRadius = 13.dp,
             woodTop = CasualColors.WoodMedium,
@@ -747,11 +823,6 @@ private fun TopHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 38.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpenThemePicker
-                )
                 .semantics {
                     contentDescription = "${theme.name}, Etap ${board.stageIndex + 1} z ${GameEngine.TOTAL_STAGES}: ${state.chapterName}"
                 }
@@ -767,7 +838,18 @@ private fun TopHeaderBar(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onOpenThemePicker
+                            )
+                            .padding(vertical = 1.dp)
+                            .semantics { contentDescription = "Zmień świat gry: ${theme.name}" }
+                    ) {
                         CasualShadowText(
                             text = theme.name,
                             color = CasualColors.GoldLight,
@@ -803,11 +885,18 @@ private fun TopHeaderBar(
                         )
                     }
                     CasualShadowText(
-                        text = "Etap ${board.stageIndex + 1}/${GameEngine.TOTAL_STAGES}: ${state.chapterName}",
+                        text = "Etap ${board.stageIndex + 1}/${GameEngine.TOTAL_STAGES}: ${state.chapterName} • Mapa ▸",
                         color = CasualColors.CreamLight,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onOpenStageMap
+                            )
+                            .semantics { contentDescription = "Otwórz Mapę 50 Etapów i Rozdziałów" }
                     )
                 }
 
@@ -836,7 +925,12 @@ private fun TopHeaderBar(
                 } else {
                     Column(
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenStageMap
+                        )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -914,20 +1008,26 @@ private fun OrderCard(
         order.isSpecialOrder -> 1.4f
         else -> 1.0f
     }
-    val coinReward = (baseCoins * orderMult * boardState.shopUpgrades.coinMultiplier)
+    val chapterMult = GameEngine.chapterCoinBonusMultiplier(boardState.stageIndex)
+    val coinReward = (baseCoins * orderMult * boardState.shopUpgrades.coinMultiplier * chapterMult)
         .roundToInt()
         .coerceAtLeast(1)
+    val displayQuote = CozyCatalog.customerQuoteForTheme(order.customerId, theme.id, order.customerQuote)
 
-    val pulseTransition = rememberInfiniteTransition(label = "order_deliver_pulse")
-    val readyScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (ready) 1.035f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(620, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ready_scale"
-    )
+    val readyScale = if (ready) {
+        val pulseTransition = rememberInfiniteTransition(label = "order_deliver_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.035f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(620, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ready_scale"
+        ).value
+    } else {
+        1f
+    }
 
     val totalRequired = reqs.sumOf { it.requiredCount }.coerceAtLeast(1)
     val totalOwned = reqs.sumOf { req ->
@@ -1121,9 +1221,9 @@ private fun OrderCard(
                                 fontWeight = FontWeight.Black
                             )
                         }
-                        if (!ready && order.customerQuote.isNotBlank()) {
+                        if (!ready && displayQuote.isNotBlank()) {
                             Text(
-                                text = order.customerQuote,
+                                text = displayQuote,
                                 color = if (isLove) Color(0xFFFFD1DC) else CasualColors.CreamDark,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1252,16 +1352,20 @@ private fun DailyGrindStrip(
         animationSpec = tween(280),
         label = "daily_grind_fill"
     )
-    val pulseTransition = rememberInfiniteTransition(label = "daily_chest_pulse")
-    val chestScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (canClaim) 1.08f else 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(550, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "chest_scale"
-    )
+    val chestScale = if (canClaim) {
+        val pulseTransition = rememberInfiniteTransition(label = "daily_chest_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "chest_scale"
+        ).value
+    } else {
+        1f
+    }
 
     WoodGoldPanel(
         cornerRadius = 11.dp,
@@ -1441,16 +1545,20 @@ private fun ActionBoosterBar(
 ) {
     val board = state.boardState
     val isX2Active = board.spawnMultiplier == 2
-    val pulseTransition = rememberInfiniteTransition(label = "booster_active_pulse")
-    val activeAlpha by pulseTransition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(540, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "booster_alpha"
-    )
+    val activeAlpha = if (state.activeBooster != null) {
+        val pulseTransition = rememberInfiniteTransition(label = "booster_active_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(540, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "booster_alpha"
+        ).value
+    } else {
+        1f
+    }
 
     Row(
         modifier = Modifier
@@ -1623,9 +1731,7 @@ private fun GeneratorFooter(
     onOpenBackpack: () -> Unit,
     onStoreSelected: () -> Unit,
     onOpenShop: (tab: Int) -> Unit,
-    onOpenWheel: () -> Unit,
-    onToggleDeleteMode: () -> Unit,
-    onCancelBooster: () -> Unit
+    onOpenWheel: () -> Unit
 ) {
     val theme = state.activeTheme
     val palette = theme.palette
@@ -1640,75 +1746,30 @@ private fun GeneratorFooter(
             board.grid.getOrNull(idx) != null
     } == true
     val canStoreInBackpack = selectedIsOpenItem && board.backpack.size < backpackCapacity
-    val isX2Active = board.spawnMultiplier == 2
+    val isX2Active = board.spawnMultiplier == 2 && board.coins >= GameEngine.MULTIPLIER_X2_COST
     val hasX3Charges = board.x3SpawnsLeft > 0
+    val needsFooterGlow = hasX3Charges || isX2Active || board.freeWheelSpins > 0
 
-    val pulseTransition = rememberInfiniteTransition(label = "footer_glow")
-    val ringPulse by pulseTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(550, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ring_pulse"
-    )
+    val ringPulse = if (needsFooterGlow) {
+        val pulseTransition = rememberInfiniteTransition(label = "footer_glow")
+        pulseTransition.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ring_pulse"
+        ).value
+    } else {
+        1f
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(78.dp)
     ) {
-        if (state.activeBooster != null) {
-            GlossyPillButton(
-                onClick = onCancelBooster,
-                topColor = CasualColors.AmberTop,
-                bottomColor = CasualColors.AmberBottom,
-                borderColor = CasualColors.GoldLight,
-                cornerRadius = 9.dp,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .zIndex(5f)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    CasualShadowText(text = "Anuluj booster", fontSize = 9.5.sp)
-                }
-            }
-        } else if (state.isBoardFull || state.isDeleteMode) {
-            GlossyPillButton(
-                onClick = onToggleDeleteMode,
-                topColor = CasualColors.RedTop,
-                bottomColor = CasualColors.RedBottom,
-                borderColor = CasualColors.GoldLight,
-                cornerRadius = 9.dp,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .zIndex(5f)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    CasualShadowText(
-                        text = if (state.isDeleteMode) "Anuluj" else "Usuń",
-                        fontSize = 9.5.sp
-                    )
-                }
-            }
-        }
 
         Row(
             modifier = Modifier
@@ -1893,9 +1954,28 @@ private fun GeneratorFooter(
                 ) {
                     GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey)
                 }
+
+                if (!hasX3Charges) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(5f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(CasualColors.DarkWoodOutline)
+                            .border(1.dp, if (isX2Active) CasualColors.CoinTextCyan else CasualColors.GoldMain, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        CasualShadowText(
+                            text = if (isX2Active) "-2 ⚡" else "-1 ⚡",
+                            color = if (isX2Active) CasualColors.CoinTextCyan else CasualColors.GoldLight,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
             }
 
-            // 4. Stragan / Ulepszenia (Tab 1)
+            // 4. Wystrój i dekoracje straganu (Tab 2)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1903,12 +1983,12 @@ private fun GeneratorFooter(
                 contentAlignment = Alignment.BottomCenter
             ) {
                 DockCircleControl(
-                    onClick = { onOpenShop(1) },
+                    onClick = { onOpenShop(2) },
                     topColor = CasualColors.AmberTop,
                     bottomColor = CasualColors.AmberBottom,
                     ringColor = CasualColors.GoldLight,
-                    label = "Ulepsz",
-                    contentDesc = "Ulepszenia straganu"
+                    label = "Wystrój",
+                    contentDesc = "Wystrój i dekoracje straganu"
                 ) {
                     Box(
                         modifier = Modifier

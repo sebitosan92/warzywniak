@@ -177,7 +177,8 @@ data class BoardSaveState(
     val freeWheelSpins: Int = 1,
     val dailyHarvestProgress: Int = 0,
     val dailyHarvestTarget: Int = 50,
-    val dailyEpochDay: Long = 0L
+    val dailyEpochDay: Long = 0L,
+    val stageStars: Map<Int, Int> = emptyMap()
 ) {
     val cellCount: Int get() = boardSize * boardSize
     val currentOrder: OrderState get() = orders.first()
@@ -217,5 +218,7 @@ data class CozyProfileState(
     val totalBubblesPopped: Int = 0,
     val totalTreasuresDug: Int = 0,
     val totalLoveNotesRead: Int = 0,
-    val highestComboEver: Int = 0
+    val highestComboEver: Int = 0,
+    val unlockedLoveNotes: List<String> = emptyList(),
+    val customLoveNotes: List<String> = emptyList()
 )

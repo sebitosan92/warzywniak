@@ -86,7 +86,7 @@ import com.example.warzywniak.ui.artwork.CoinIllustration
 import com.example.warzywniak.ui.artwork.ItemIllustration
 import com.example.warzywniak.ui.artwork.LadybugIllustration
 import com.example.warzywniak.ui.artwork.ObstacleIllustration
-import com.example.warzywniak.ui.artwork.ShoppingCartWatermark
+import com.example.warzywniak.ui.artwork.ThemeTileWatermark
 import com.example.warzywniak.ui.artwork.TreasureBadgeIllustration
 import com.example.warzywniak.viewmodel.FloatingLabelState
 import com.example.warzywniak.viewmodel.MergeAnimState
@@ -146,6 +146,7 @@ fun MergeBoard(
     revealedIndices: List<Int>,
     particleBurstCell: Int?,
     particleBurstNonce: Long,
+    particleBurstIsIce: Boolean = false,
     coinPopupCell: Int?,
     coinPopupAmount: Int,
     coinPopupNonce: Long,
@@ -166,16 +167,28 @@ fun MergeBoard(
 
     var dragSession by remember { mutableStateOf<DragSession?>(null) }
 
-    val pulseTransition = rememberInfiniteTransition(label = "board_pulse")
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.48f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(680, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
-    )
+    val needsBoardPulse = selectedCellIndex != null ||
+        highlightedPair != null ||
+        activeBooster != null ||
+        nextUnlockIndex != null ||
+        boardState.bubbleIndex != null ||
+        boardState.ladybugIndex != null ||
+        boardState.tutorialStep == TutorialStep.DRAG_MERGE
+
+    val pulseAlpha = if (needsBoardPulse) {
+        val pulseTransition = rememberInfiniteTransition(label = "board_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 0.48f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(680, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse_alpha"
+        ).value
+    } else {
+        0.8f
+    }
 
     // 1. Animacja podejścia ikon podczas łączenia + sprężystego wyskoku nowego przedmiotu
     val mergeProgress = remember { Animatable(1f) }
@@ -599,7 +612,7 @@ fun MergeBoard(
                                             .semantics { contentDescription = cellSemanticDesc },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        // Stan COVERED: znak wodny wózka sklepowego
+                                        // Stan COVERED: motywowy znak wodny
                                         if (isCovered) {
                                             Box(
                                                 modifier = Modifier
@@ -607,8 +620,9 @@ fun MergeBoard(
                                                     .padding(if (isDenseBoard) 4.dp else 6.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                ShoppingCartWatermark(
-                                                    color = palette.boardFrameInner.copy(alpha = 0.28f)
+                                                ThemeTileWatermark(
+                                                    themeId = theme.id,
+                                                    tint = palette.boardFrameInner.copy(alpha = 0.28f)
                                                 )
                                             }
                                         }
@@ -1062,9 +1076,10 @@ fun MergeBoard(
 
                         if (t < 0.45f) {
                             val glowAlpha = ((1f - t / 0.45f) * 0.55f).coerceIn(0f, 1f)
+                            val glowColor = if (particleBurstIsIce) Color(0xFF80DEEA) else Color(0xFFFFF59D)
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    listOf(Color(0xFFFFF59D).copy(alpha = glowAlpha), Color.Transparent),
+                                    listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
                                     center = burstCenter,
                                     radius = cellSizePx * (0.4f + t * 0.9f)
                                 ),
@@ -1073,12 +1088,21 @@ fun MergeBoard(
                             )
                         }
 
-                        BurstParticles.forEach { p ->
+                        BurstParticles.forEachIndexed { idxP, p ->
                             val dist = maxRadius * p.speedMul * ease
                             val px = burstCenter.x + cos(p.angleRad) * dist
                             val py = burstCenter.y + sin(p.angleRad) * dist + gravity * t * t
                             val particleSize = cellSizePx * 0.13f * p.sizeMul * (1f - 0.35f * t)
-                            val col = p.color.copy(alpha = fadeAlpha)
+                            val baseCol = if (particleBurstIsIce) {
+                                when (idxP % 3) {
+                                    0 -> Color(0xFFE0F7FA)
+                                    1 -> Color(0xFF4DD0E1)
+                                    else -> Color(0xFF80DEEA)
+                                }
+                            } else {
+                                p.color
+                            }
+                            val col = baseCol.copy(alpha = fadeAlpha)
 
                             if (p.isStar) {
                                 drawFourPointStar(

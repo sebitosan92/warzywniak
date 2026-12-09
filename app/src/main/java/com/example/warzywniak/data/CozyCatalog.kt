@@ -90,27 +90,188 @@ object CozyCatalog {
         themeId: String,
         isSpecial: Boolean,
         completedOrdersCount: Int,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        excludeCustomerId: String? = null
     ): Triple<String, String, Boolean> {
         val isLove = (completedOrdersCount > 0 && completedOrdersCount % 5 == 4) ||
             (isSpecial && completedOrdersCount == 2)
-        if (isLove) {
+        if (isLove && excludeCustomerId != "cust_love") {
             val loveCustomer = customerById("cust_love")
-            val quote = loveCustomer.quotes[random.nextInt(loveCustomer.quotes.size)]
+            val rawQuote = loveCustomer.quotes[random.nextInt(loveCustomer.quotes.size)]
+            val quote = customerQuoteForTheme(loveCustomer.id, themeId, rawQuote)
             return Triple(loveCustomer.id, quote, true)
         }
 
-        val poolIds = when (themeId) {
+        val basePoolIds = when (themeId) {
             ThemeCatalog.WARZYWNIAK_ID -> listOf("cust_grandma", "cust_baker")
             ThemeCatalog.SWIATECZNA_ID -> listOf("cust_elf", "cust_grandma", "cust_baker")
             ThemeCatalog.KAWIARNIA_ID -> listOf("cust_cat", "cust_baker", "cust_florist")
             ThemeCatalog.KWIACIARNIA_ID -> listOf("cust_florist", "cust_grandma", "cust_cat")
             else -> listOf("cust_grandma", "cust_baker")
         }
+        val poolIds = if (excludeCustomerId != null) {
+            basePoolIds.filter { it != excludeCustomerId }.ifEmpty { basePoolIds }
+        } else {
+            basePoolIds
+        }
         val pickedId = poolIds[random.nextInt(poolIds.size)]
         val customer = customerById(pickedId)
-        val quote = customer.quotes[random.nextInt(customer.quotes.size)]
+        val rawQuote = customer.quotes[random.nextInt(customer.quotes.size)]
+        val quote = customerQuoteForTheme(customer.id, themeId, rawQuote)
         return Triple(customer.id, quote, false)
+    }
+
+    private fun normalizeThemeKey(themeId: String): String = when {
+        themeId == ThemeCatalog.WARZYWNIAK_ID || themeId.contains("warzywniak", ignoreCase = true) ->
+            ThemeCatalog.WARZYWNIAK_ID
+        themeId == ThemeCatalog.KWIACIARNIA_ID || themeId.contains("kwiaciarnia", ignoreCase = true) ->
+            ThemeCatalog.KWIACIARNIA_ID
+        themeId == ThemeCatalog.KAWIARNIA_ID || themeId.contains("kawiarnia", ignoreCase = true) ->
+            ThemeCatalog.KAWIARNIA_ID
+        themeId == ThemeCatalog.SWIATECZNA_ID || themeId.contains("swiateczn", ignoreCase = true) ->
+            ThemeCatalog.SWIATECZNA_ID
+        else -> themeId
+    }
+
+    private val themedCustomerQuotes: Map<Pair<String, String>, List<String>> = mapOf(
+        ("cust_grandma" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Na zupkę jarzynową!",
+            "Wnuki przyjeżdżają!",
+            "Świeże zawsze najlepsze"
+        ),
+        ("cust_grandma" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Na bukiet do wazonu na stole!",
+            "Wnuki przyniosą babci kwiatki!",
+            "Pachnące zawsze najpiękniejsze"
+        ),
+        ("cust_grandma" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Poproszę coś ciepłego do kawki!",
+            "Jak tu przytulnie i pachnąco!",
+            "Do popołudniowej herbatki!"
+        ),
+        ("cust_grandma" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Na świąteczny stół dla rodziny!",
+            "Pod choinkę będzie jak znalazł!",
+            "Ciepłych i pachnących świąt!"
+        ),
+        ("cust_baker" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Do tarty i ciasta!",
+            "Chrupiące z pieca!",
+            "Pyszny zapach w kuchni"
+        ),
+        ("cust_baker" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Kwiatek na ladę piekarni!",
+            "Niech pachnie jak w ogródku!",
+            "Bukiecik na słoneczny poranek!"
+        ),
+        ("cust_baker" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Idealne do świeżego croissanta!",
+            "Chrupiące wypieki do espresso!",
+            "Słodki aromat w kawiarni!"
+        ),
+        ("cust_baker" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Do pierniczków i makowca!",
+            "Prosto z pieca na Wigilię!",
+            "Świąteczny zapach cynamonu!"
+        ),
+        ("cust_cat" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Miau! Coś chrupiącego?",
+            "Mruczek pilnuje grządek!",
+            "Mruczę z zachwytu!"
+        ),
+        ("cust_cat" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Miau! Lubię wąchać stokrotki!",
+            "Drzemka wśród płatków kwiatów!",
+            "Mruczę na widok bukietu!"
+        ),
+        ("cust_cat" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Miau! Coś pysznego?",
+            "Czas na kawkę i drzemkę",
+            "Mruczę z zachwytu!"
+        ),
+        ("cust_cat" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Miau! Błyszcząca bombka!",
+            "Ciepłe mleczko przy kominku!",
+            "Mruczę pod choinką!"
+        ),
+        ("cust_florist" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Kolorowe jak na rabacie!",
+            "Świeże plony prosto ze słońca!",
+            "Słonecznego dnia!"
+        ),
+        ("cust_florist" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Pachnie tu jak w ogrodzie",
+            "Na piękny bukiet!",
+            "Słonecznego dnia!"
+        ),
+        ("cust_florist" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Bukiecik na stolik przy oknie!",
+            "Kwiatowa herbata i dobra kawa!",
+            "Słonecznego dnia w kawiarni!"
+        ),
+        ("cust_florist" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Na świąteczny stroik z igliwia!",
+            "Zimowy bukiet pełen blasku!",
+            "Magicznych świąt!"
+        ),
+        ("cust_elf" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Świeże zapasy do warsztatu!",
+            "Witaminki na zimową pracę!",
+            "Elfiki uwielbiają chrupać!"
+        ),
+        ("cust_elf" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Zimowy bukiet dla Pani Mikołajowej!",
+            "Nawet zimą kwiaty cieszą oko!",
+            "Magia barw w pracowni!"
+        ),
+        ("cust_elf" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Kakao i kawa na nocną zmianę!",
+            "Elf potrzebuje małej czarnej!",
+            "Ciepły kubek w pracowni!"
+        ),
+        ("cust_elf" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Wesołych przygotowań!",
+            "Mikołaj już czeka!",
+            "Magia świąt w pracy!"
+        ),
+        ("cust_love" to ThemeCatalog.WARZYWNIAK_ID) to listOf(
+            "Coś wyjątkowego dla Ciebie!",
+            "Dla najwspanialszej! ❤️",
+            "Otwórz po dostarczeniu!"
+        ),
+        ("cust_love" to ThemeCatalog.KWIACIARNIA_ID) to listOf(
+            "Najpiękniejsze kwiaty dla Ciebie! 💐",
+            "Dla mojej przyszłej Żony! ❤️",
+            "Otwórz po dostarczeniu!"
+        ),
+        ("cust_love" to ThemeCatalog.KAWIARNIA_ID) to listOf(
+            "Zapraszam Cię na wspólną kawkę! ☕❤️",
+            "Dla najwspanialszej! ❤️",
+            "Otwórz po dostarczeniu!"
+        ),
+        ("cust_love" to ThemeCatalog.SWIATECZNA_ID) to listOf(
+            "Najcieplejszy prezent dla Ciebie! 🎁❤️",
+            "Dla najwspanialszej pod choinkę! ❤️",
+            "Otwórz po dostarczeniu!"
+        )
+    )
+
+    fun customerQuoteForTheme(
+        customerId: String,
+        themeId: String,
+        fallbackQuote: String
+    ): String {
+        val normalizedTheme = normalizeThemeKey(themeId)
+        val quotes = themedCustomerQuotes[customerId to normalizedTheme] ?: return fallbackQuote
+        if (quotes.isEmpty()) return fallbackQuote
+        val defaultIdx = customerById(customerId).quotes.indexOf(fallbackQuote)
+        return if (defaultIdx >= 0) {
+            quotes[defaultIdx % quotes.size]
+        } else if (fallbackQuote in quotes) {
+            fallbackQuote
+        } else {
+            quotes.first()
+        }
     }
 
     val defaultLoveNotes: List<String> = listOf(
@@ -121,8 +282,67 @@ object CozyCatalog {
         "Małe przypomnienie na dziś: Twój uśmiech potrafi rozjaśnić nawet najbardziej pochmurny dzień. Kocham Cię!",
         "Za każdym razem, gdy odkrywasz nowy poziom, wysyłam Ci w myślach wielkiego przytulasa i buziaka! ✨❤️",
         "Bez względu na to, jak długa jest droga czy lot, zawsze czekam na Ciebie z ciepłą herbatą i otwartymi ramionami.",
-        "Moja przyszła Żono — dziękuję, że jesteś tak ciepła, dzielna i absolutnie wyjątkowa. Wracaj z uśmiechem! 💐"
+        "Moja przyszła Żono — dziękuję, że jesteś tak ciepła, dzielna i absolutnie wyjątkowa. Wracaj z uśmiechem! 💐",
+        "Jeśli właśnie siedzisz w samolocie albo pociągu, spójrz za okno — pod tym samym niebem tęsknię za Tobą z całych sił. ✈️",
+        "Twój spokój, czułość i determinacja każdego dnia sprawiają, że jestem z Ciebie niesamowicie dumny. ❤️",
+        "Nie potrzebuję Wi-Fi ani zasięgu, żeby wysłać Ci milion ciepłych myśli. Zawsze jestem tuż obok w Twojej kieszeni!",
+        "Kiedy wrócisz do domu, obiecuję ulubioną kolację, długi spacer i wieczór bez żadnego pośpiechu. 🕯️",
+        "Każda chwila z Tobą to mój ulubiony rozdział. Nie mogę się doczekać wszystkich kolejnych naszych przygód! ✨",
+        "Zrób sobie przerwę, weź głęboki oddech i uśmiechnij się do siebie — jesteś absolutnie cudowna dokładnie taka, jaka jesteś.",
+        "Nawet zwykłe zakupy czy leniwy niedzielny poranek zamieniają się przy Tobie w najpiękniejsze wspomnienia. ☕❤️",
+        "Gdyby szczęście miało kształt, wyglądałoby dokładnie jak Twój śmiech o poranku.",
+        "Dziękuję za każdą cierpliwość, każdą rozmowę do późna i za to, że przy Tobie zawsze czuję się jak w domu. 🏡",
+        "Kiedy załatwiasz ważne sprawy daleko stąd, pamiętaj, że trzymam za Ciebie oba kciuki najmocniej na świecie!",
+        "W Twoich oczach wciąż widzę wszystko to, za co zakochałem się w Tobie od pierwszego dnia — tylko jeszcze mocniej. 💛",
+        "Mały kupon miłości ważny w każdej chwili: jeden bardzo długi masaż ramion i gorące kakao po powrocie!",
+        "Świat pędzi szybko, więc graj sobie powoli, po swojemu i ciesz się chwilą. Zasługujesz na całą masę spokoju. 🌿",
+        "Jesteś najpiękniejszym prezentem, jaki kiedykolwiek dostałem od losu. Kocham Cię bardziej, niż da się zapisać.",
+        "Wystarczy jedna myśl o Tobie i nawet najbardziej zabiegany dzień od razu staje się jaśniejszy. ☀️",
+        "Nasza przyszłość wygląda jak najprzytulniejszy warzywniak, kawiarnia i różany ogród w jednym — bo będziemy tam razem. 🌹",
+        "Przesyłam Ci wirtualnego całusa w czółko na dobranoc albo na dobry początek nowego dnia! 😘",
+        "Zawsze będę wybierał Ciebie — w słoneczne dni, w deszczowe poranki i w każdej podróży naszego życia. ❤️💍"
     )
+
+    fun pickNextLoveNote(
+        seenNotes: List<String>,
+        customNote: String = "",
+        extraCustomNotes: List<String> = emptyList(),
+        lastShownNote: String? = null,
+        random: Random = Random.Default
+    ): String {
+        val pool = buildList {
+            addAll(defaultLoveNotes)
+            val cleanPrimaryCustom = customNote.trim()
+            if (cleanPrimaryCustom.isNotEmpty()) {
+                add(cleanPrimaryCustom)
+            }
+            extraCustomNotes.forEach { note ->
+                val clean = note.trim()
+                if (clean.isNotEmpty()) {
+                    add(clean)
+                }
+            }
+        }.distinct()
+
+        if (pool.isEmpty()) return ""
+
+        val seenSet = seenNotes.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val unseen = pool.filter { it !in seenSet }
+        val candidates = if (unseen.isNotEmpty()) {
+            if (unseen.size > 1 && lastShownNote != null) {
+                unseen.filter { it != lastShownNote }.ifEmpty { unseen }
+            } else {
+                unseen
+            }
+        } else {
+            if (pool.size > 1 && lastShownNote != null) {
+                pool.filter { it != lastShownNote }.ifEmpty { pool }
+            } else {
+                pool
+            }
+        }
+        return candidates[random.nextInt(candidates.size)]
+    }
 
     val decorations: List<DecorationDef> = listOf(
         DecorationDef(

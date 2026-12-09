@@ -2,6 +2,7 @@ package com.example.warzywniak.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -91,6 +92,34 @@ object GitHubUpdater {
         return apks.firstOrNull { (name, _, _) ->
             !name.contains("unsigned", ignoreCase = true)
         } ?: apks.first()
+    }
+
+    fun cleanupStaleApks(context: Context) {
+        val updatesDir = File(context.cacheDir, UPDATE_CACHE_DIR)
+        if (!updatesDir.exists() || !updatesDir.isDirectory) return
+        updatesDir.listFiles()?.forEach { file ->
+            if (file.isFile && (file.name.endsWith(".apk", ignoreCase = true) ||
+                    file.name.endsWith(".part", ignoreCase = true))
+            ) {
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    private fun isValidUpdateArchive(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) return false
+        return try {
+            val pm = context.packageManager
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            }
+            archiveInfo != null && archiveInfo.packageName == context.packageName
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun getInstalledVersionName(context: Context): String = try {
@@ -293,6 +322,12 @@ object GitHubUpdater {
                         partFile.copyTo(finalFile, overwrite = true)
                         partFile.delete()
                     }
+                    if (!isValidUpdateArchive(context, finalFile)) {
+                        runCatching { finalFile.delete() }
+                        return@withContext Result.failure(
+                            IllegalStateException("Pobrany plik APK jest uszkodzony lub ma inny identyfikator pakietu.")
+                        )
+                    }
                     onProgress(100)
                     return@withContext Result.success(finalFile)
                 } finally {
@@ -302,8 +337,10 @@ object GitHubUpdater {
             @Suppress("UNREACHABLE_CODE")
             Result.failure(IllegalStateException("Nieoczekiwany błąd pobierania"))
         } catch (_: UnknownHostException) {
+            if (partFile.exists()) partFile.delete()
             Result.failure(IllegalStateException("Brak połączenia z internetem podczas pobierania."))
         } catch (_: SocketTimeoutException) {
+            if (partFile.exists()) partFile.delete()
             Result.failure(IllegalStateException("Przerwano pobieranie z powodu limitu czasu."))
         } catch (e: Exception) {
             if (partFile.exists()) partFile.delete()

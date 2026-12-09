@@ -15,7 +15,7 @@ if ($content -match 'versionCode\s*=\s*(\d+)') {
     $content = $content -replace 'versionCode\s*=\s*\d+', "versionCode = $nextCode"
 }
 $content = $content -replace 'versionName\s*=\s*"[^"]*"', "versionName = `"$Version`""
-Set-Content -Path $gradlePath -Value $content -Encoding UTF8 -NoNewline
+[System.IO.File]::WriteAllText((Resolve-Path $gradlePath), $content, [System.Text.UTF8Encoding]::new($false))
 
 .\gradlew.bat testDebugUnitTest assembleRelease
 if ($LASTEXITCODE -ne 0) { throw "Gradle build/tests failed." }

@@ -24,6 +24,61 @@ class GameRepository(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    // A backup never changes the update source or imports arbitrary preference keys.
+    fun exportGame(): String {
+        val content = JSONObject().apply {
+            put("theme", loadActiveThemeId())
+            put("tutorial", isTutorialCompleted())
+            put("wallet", serializeSharedWallet(loadOrMigrateSharedWallet()))
+            put("profile", serializeProfile(loadCozyProfile()))
+            for (theme in ThemeCatalog.allThemes) {
+                val key = boardKey(theme.id)
+                val raw = prefs.getString(key, null) ?: continue
+                val board = parseBoardState(raw, theme)
+                    ?: prefs.getString(backupKey(key), null)?.let { parseBoardState(it, theme) }
+                put(key, serializeBoardState(requireNotNull(board)))
+            }
+        }.toString()
+        return JSONObject().put("format", "warzywniak-1").put("data", content)
+            .put("sha256", checksum(content)).toString()
+    }
+
+    private fun checksum(data: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(data.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    fun importGame(raw: String) {
+        val envelope = JSONObject(raw)
+        require(envelope.getString("format") == "warzywniak-1")
+        val content = envelope.getString("data")
+        require(checksum(content) == envelope.getString("sha256"))
+        val data = JSONObject(content)
+        val active = data.getString("theme")
+        require(ThemeCatalog.allThemes.any { it.id == active })
+        require(data.has(boardKey(active)))
+        val wallet = requireNotNull(parseSharedWallet(data.getString("wallet")))
+        val profile = requireNotNull(parseCozyProfile(data.getString("profile")))
+        val editor = prefs.edit()
+            .putString(KEY_ACTIVE_THEME, active)
+            .putBoolean(KEY_TUTORIAL_COMPLETED, data.getBoolean("tutorial"))
+        fun replace(key: String, value: String?) {
+            editor.putString(key, value).remove(backupKey(key))
+        }
+        replace(KEY_SHARED_WALLET, serializeSharedWallet(wallet))
+        replace(KEY_COZY_PROFILE, serializeProfile(profile))
+        for (theme in ThemeCatalog.allThemes) {
+            val key = boardKey(theme.id)
+            val board = if (data.has(key)) {
+                val state = requireNotNull(parseBoardState(data.getString(key), theme))
+                require(state.boardSize == GameEngine.boardSizeForStage(state.stageIndex))
+                require(state.orders.size == 2 && state.stageTarget > 0)
+                serializeBoardState(state)
+            } else null
+            replace(key, board)
+        }
+        // Only publish after validating the entire set of worlds.
+        editor.apply()
+    }
+
     fun loadActiveThemeId(): String =
         prefs.getString(KEY_ACTIVE_THEME, ThemeCatalog.WARZYWNIAK_ID)
             ?: ThemeCatalog.WARZYWNIAK_ID
@@ -34,11 +89,17 @@ class GameRepository(context: Context) {
 
     fun loadSettings(): AppSettings = AppSettings(
         soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
-        vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
+        vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
+        zen = prefs.getBoolean("zen", false),
+        hints = prefs.getBoolean("hints", true),
+        musicVolume = prefs.getInt("musicVolume", 0).coerceIn(0, 100)
     )
 
     fun saveSettings(settings: AppSettings) {
         prefs.edit()
+            .putBoolean("zen", settings.zen)
+            .putBoolean("hints", settings.hints)
+            .putInt("musicVolume", settings.musicVolume)
             .putBoolean(KEY_SOUND_ENABLED, settings.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, settings.vibrationEnabled)
             .apply()
@@ -168,9 +229,8 @@ class GameRepository(context: Context) {
         }
     }
 
-    fun saveCozyProfile(profile: CozyProfileState) {
-        val prevRaw = prefs.getString(KEY_COZY_PROFILE, null)
-        val json = JSONObject().apply {
+    private fun serializeProfile(profile: CozyProfileState) =
+        JSONObject().apply {
             put("schemaVersion", SCHEMA_VERSION)
             put("ownedDecorations", JSONArray(profile.ownedDecorations.toList()))
             put("activeDecorations", JSONArray(profile.activeDecorations.toList()))
@@ -185,6 +245,10 @@ class GameRepository(context: Context) {
             put("unlockedLoveNotes", JSONArray(profile.unlockedLoveNotes))
             put("customLoveNotes", JSONArray(profile.customLoveNotes))
         }.toString()
+
+    fun saveCozyProfile(profile: CozyProfileState) {
+        val prevRaw = prefs.getString(KEY_COZY_PROFILE, null)
+        val json = serializeProfile(profile)
         val editor = prefs.edit()
         if (!prevRaw.isNullOrBlank() && prevRaw != json && isValidJsonObject(prevRaw)) {
             editor.putString(backupKey(KEY_COZY_PROFILE), prevRaw)
@@ -316,6 +380,7 @@ class GameRepository(context: Context) {
             put("dailyEpochDay", state.dailyEpochDay)
             put("shopUpgrades", upgradesObj)
             put("totalMerges", state.totalMerges)
+            put("mergeCounts", JSONObject(state.mergeCounts.mapKeys { it.key.toString() }))
             put("ladybugIndex", state.ladybugIndex ?: JSONObject.NULL)
             put("ladybugMovesLeft", state.ladybugMovesLeft)
             put("bubbleIndex", state.bubbleIndex ?: JSONObject.NULL)
@@ -631,6 +696,9 @@ class GameRepository(context: Context) {
                 bubbleIndex = bubbleIndex,
                 bubbleLevel = bubbleLevel,
                 bubbleMovesLeft = bubbleMovesLeft,
+                mergeCounts = (1..theme.maxLevel).associateWith {
+                    obj.optJSONObject("mergeCounts")?.optInt(it.toString(), 0) ?: 0
+                }.filterValues { it > 0 },
                 stageStars = stageStars
             )
         } catch (_: Exception) {

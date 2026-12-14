@@ -52,10 +52,16 @@ data class MergeAnimState(
     val nonce: Long
 )
 
+data class LastMove(
+    val before: BoardSaveState, val profile: CozyProfileState,
+    val after: BoardSaveState, val afterProfile: CozyProfileState
+)
+
 data class GameUiState(
     val activeTheme: ThemeConfig,
     val boardState: BoardSaveState,
     val settings: AppSettings,
+    val lastMove: LastMove? = null,
     val selectedCellIndex: Int? = null,
     val highlightedPair: Pair<Int, Int>? = null,
     val isDeleteMode: Boolean = false,
@@ -105,6 +111,9 @@ data class GameUiState(
     val githubRepoSlug: String = GitHubUpdater.DEFAULT_GITHUB_REPO,
     val updateStatus: AppUpdateStatus = AppUpdateStatus.Idle
 ) {
+    val canUndo: Boolean get() = lastMove != null &&
+        lastMove.after === boardState && lastMove.afterProfile === cozyProfile
+
     val isShovelMode: Boolean
         get() = activeBooster == BoosterType.SHOVEL
 
@@ -222,7 +231,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     if (synced !== state.boardState && synced != state.boardState) {
                         updatedBoardToSave = synced
-                        state.copy(boardState = synced)
+                        state.copy(boardState = synced,
+                            lastMove = if (state.canUndo && synced.dailyEpochDay == state.boardState.dailyEpochDay)
+                                state.lastMove?.copy(after = synced) else null)
                     } else {
                         state
                     }
@@ -465,6 +476,65 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun handleMoveOutcome(outcome: MoveOutcome) {
+        val before = _uiState.value
+        applyMove(outcome)
+        rememberMove(before)
+    }
+
+    private fun rememberMove(before: GameUiState) {
+        _uiState.update { after ->
+            if (before.boardState === after.boardState) after
+            else after.copy(lastMove = LastMove(before.boardState, before.cozyProfile,
+                after.boardState, after.cozyProfile))
+        }
+    }
+
+    fun undo() {
+        val current = _uiState.value
+        val move = current.lastMove ?: return
+        if (!current.canUndo) return
+        val board = move.before.copy(energy = current.boardState.energy,
+            lastEnergyTimestampMs = current.boardState.lastEnergyTimestampMs)
+        currentCombo = 0
+        lastMergeWallMs = 0
+        repository.saveBoardState(board)
+        repository.saveCozyProfile(move.profile)
+        _uiState.value = current.copy(boardState = board, cozyProfile = move.profile,
+            lastMove = null, comboCount = 0, selectedCellIndex = null, highlightedPair = null,
+            activeBooster = null, isDeleteMode = false, mergeAnim = null, floatingLabel = null,
+            particleBurstCell = null, unlockedCellIndex = null, revealedIndices = emptyList(),
+            coinPopupCell = null, statusBanner = null)
+    }
+
+    fun updatePreferences(settings: AppSettings) {
+        repository.saveSettings(settings)
+        _uiState.update { it.copy(settings = settings) }
+    }
+
+    fun exportGame() = repository.exportGame()
+
+    fun importGame(raw: String) {
+        repository.importGame(raw)
+        val theme = ThemeCatalog.byId(repository.loadActiveThemeId())
+        val board = GameEngine.syncOfflineEnergyAndDaily(repository.loadOrCreateBoardState(theme),
+            System.currentTimeMillis(), LocalDate.now().toEpochDay())
+        val old = _uiState.value
+        currentCombo = 0
+        lastMergeWallMs = 0
+        _uiState.value = GameUiState(theme, board, old.settings, cozyProfile = repository.loadCozyProfile(),
+            themeCompletions = loadAllCompletions(), appVersionName = old.appVersionName,
+            githubRepoSlug = old.githubRepoSlug, updateStatus = old.updateStatus)
+        showBanner("Wczytano zapis gry")
+    }
+
+    fun finishReplay(replay: BoardSaveState) {
+        val current = _uiState.value
+        val board = GameEngine.recordReplay(current.boardState, replay)
+        repository.saveBoardState(board)
+        _uiState.update { it.copy(boardState = board, lastMove = null) }
+    }
+
+    private fun applyMove(outcome: MoveOutcome) {
         val current = _uiState.value
         when (outcome) {
             is MoveOutcome.Moved -> {
@@ -671,7 +741,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onGeneratorClicked() {
         val current = _uiState.value
-        val outcome = GameEngine.spawnFromGenerator(current.boardState, current.activeTheme)
+        val outcome = GameEngine.spawnFromGenerator(current.boardState, current.activeTheme, zen = current.settings.zen)
 
         when (outcome) {
             is SpawnOutcome.Spawned -> {
@@ -1796,6 +1866,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 statusBanner = null
             )
         }
+        rememberMove(current)
         if (salvageCoins > 0) {
             showBanner("Usunięto przedmiot (+$salvageCoins 🪙 zwrotu)")
         }

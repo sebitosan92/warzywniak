@@ -267,7 +267,8 @@ object GameEngine {
     fun chapterCoinBonusMultiplier(stageIndex: Int): Float = chapterForStage(stageIndex).orderCoinMultiplier
 
     fun totalStarsFromMap(stageStars: Map<Int, Int>, fallbackTotal: Int = 0): Int =
-        maxOf(stageStars.values.sum(), fallbackTotal)
+        if (stageStars.size == TOTAL_STAGES) stageStars.values.sum()
+        else maxOf(stageStars.values.sum(), fallbackTotal).coerceAtMost(TOTAL_STAGES * 3)
 
     fun isGreenhouseStage(stageIndex: Int): Boolean =
         stageIndex.coerceIn(0, TOTAL_STAGES - 1) in 20..29
@@ -950,10 +951,11 @@ object GameEngine {
                 coins = state.coins + scaledCoins + autoPoppedBubbleCoins,
                 gems = state.gems + obstacleGemsEarned,
                 stageProgress = state.stageProgress + progressGain,
-                stageMovesUsed = state.stageMovesUsed + 1,
+                stageMovesUsed = state.stageMovesUsed + if (canClaimStageReward(state)) 0 else 1,
                 dailyHarvestProgress = state.dailyHarvestProgress + 1,
                 x3SpawnsLeft = nextX3SpawnsLeft,
                 totalMerges = state.totalMerges + 1,
+                mergeCounts = state.mergeCounts + (newLevel to ((state.mergeCounts[newLevel] ?: 0) + 1)),
                 ladybugIndex = nextLadybugIndex,
                 ladybugMovesLeft = nextLadybugMovesLeft,
                 bubbleIndex = nextBubbleIndex,
@@ -992,7 +994,7 @@ object GameEngine {
             return MoveOutcome.Moved(
                 newState = state.copy(
                     grid = updatedGrid,
-                    stageMovesUsed = state.stageMovesUsed + 1,
+                    stageMovesUsed = state.stageMovesUsed + if (canClaimStageReward(state)) 0 else 1,
                     ladybugIndex = movedLadybugIndex
                 ),
                 fromIndex = fromIndex,
@@ -1007,7 +1009,8 @@ object GameEngine {
         state: BoardSaveState,
         theme: ThemeConfig,
         random: Random = Random.Default,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        zen: Boolean = false
     ): SpawnOutcome {
         val emptyOpen = (0 until state.cellCount).filter { idx ->
             isEmptyOpenCell(state, idx)
@@ -1025,6 +1028,7 @@ object GameEngine {
         }
 
         val energyCost = when {
+            zen -> 0
             state.x3SpawnsLeft > 0 -> 0
             state.spawnMultiplier == 2 && state.coins >= MULTIPLIER_X2_COST -> 2
             else -> 1
@@ -1772,6 +1776,25 @@ object GameEngine {
     fun canClaimStageReward(state: BoardSaveState): Boolean =
         state.stageProgress >= state.stageTarget
 
+    fun replayBoard(theme: ThemeConfig, index: Int): BoardSaveState {
+        require(index in 0 until TOTAL_STAGES)
+        val layout = buildStageLayout(index, theme)
+        return createInitialBoardState(theme, tutorialAlreadyDone = true).copy(
+            boardSize = layout.boardSize, grid = layout.grid, tileStates = layout.tileStates,
+            tileTreasures = layout.tileTreasures, tileObstacles = layout.tileObstacles,
+            stageIndex = index, stageTarget = stageTargetFor(index), stageParMoves = stageParMovesFor(index)
+        )
+    }
+
+    fun recordReplay(campaign: BoardSaveState, replay: BoardSaveState): BoardSaveState {
+        val number = replay.stageIndex + 1
+        require(campaign.themeId == replay.themeId && canClaimStageReward(replay))
+        require(number in 1..TOTAL_STAGES && (number <= campaign.stageIndex || number in campaign.stageStars))
+        val stars = starsForMoves(replay.stageMovesUsed, replay.stageParMoves)
+        val best = campaign.stageStars + (number to maxOf(stars, campaign.stageStars[number] ?: 0))
+        return campaign.copy(stageStars = best, totalStarsEarned = totalStarsFromMap(best, campaign.totalStarsEarned))
+    }
+
     fun claimStageReward(
         state: BoardSaveState,
         theme: ThemeConfig,
@@ -1881,7 +1904,7 @@ object GameEngine {
             stageTarget = stageTargetFor(nextStageIndex),
             stageMovesUsed = 0,
             stageParMoves = stageParMovesFor(nextStageIndex),
-            totalStarsEarned = totalStarsFromMap(nextStageStars, state.totalStarsEarned + stars),
+            totalStarsEarned = totalStarsFromMap(nextStageStars, state.totalStarsEarned + (stars - prevBestStars).coerceAtLeast(0)),
             lastStageStars = stars,
             stageStars = nextStageStars,
             shovelBoosterCount = state.shovelBoosterCount + if (bonusBooster == BoosterType.SHOVEL) 1 else 0,

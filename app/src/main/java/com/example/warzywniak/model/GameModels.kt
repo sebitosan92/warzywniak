@@ -157,6 +157,7 @@ data class BoardSaveState(
     val x3SpawnsLeft: Int = 0,
     val shopUpgrades: ShopUpgrades = ShopUpgrades(),
     val totalMerges: Int = 0,
+    val mergeCounts: Map<Int, Int> = emptyMap(),
     val ladybugIndex: Int? = null,
     val ladybugMovesLeft: Int = 0,
     val bubbleIndex: Int? = null,
@@ -188,7 +189,10 @@ data class BoardSaveState(
 
 data class AppSettings(
     val soundEnabled: Boolean = true,
-    val vibrationEnabled: Boolean = true
+    val vibrationEnabled: Boolean = true,
+    val zen: Boolean = false,
+    val hints: Boolean = true,
+    val musicVolume: Int = 0
 )
 
 data class DecorationDef(

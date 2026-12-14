@@ -51,7 +51,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -130,6 +131,26 @@ import kotlin.math.roundToInt
 fun GameScreen(viewModel: GameViewModel) {
     val state by viewModel.uiState.collectAsState()
     val theme = state.activeTheme
+    Music(state.settings.musicVolume)
+    var replay by remember { mutableStateOf<Int?>(null) }
+    replay?.let { index ->
+        ReplayScreen(state, index, viewModel::finishReplay) { replay = null }
+        return
+    }
+    val board = state.boardState
+    val allowHint = state.settings.hints && board.tutorialStep == TutorialStep.DONE &&
+        state.selectedCellIndex == null && state.activeBooster == null && !state.isDeleteMode &&
+        !state.showInfoDialog && !state.showShopDialog && !state.showStageMapDialog &&
+        !state.showThemePicker && !state.showBackpackDialog && !state.showStageRewardDialog &&
+        !state.showAchievementsDialog && !state.showWheelDialog && !state.showEnergyDialog &&
+        !state.showBubbleDialog && state.activeLoveNoteText == null && state.inspectedItemLevel == null
+    val idlePair by produceState<Pair<Int, Int>?>(null, board.grid, board.orders, allowHint) {
+        value = null
+        if (allowHint) {
+            kotlinx.coroutines.delay(10_000)
+            value = GameEngine.findAnyValidPair(board, theme.maxLevel)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         ThemeSceneBackground(
@@ -148,6 +169,7 @@ fun GameScreen(viewModel: GameViewModel) {
         ) {
             // 1. Dwuwierszowy górny nagłówek: przyciski i waluty + wstęga etapu i rozdziału
             TopHeaderBar(
+                onUndo = viewModel::undo,
                 state = state,
                 onOpenInfo = viewModel::openInfoDialog,
                 onOpenAchievements = viewModel::openAchievementsDialog,
@@ -264,7 +286,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         theme = theme,
                         boardState = state.boardState,
                         selectedCellIndex = state.selectedCellIndex,
-                        highlightedPair = state.highlightedPair,
+                        highlightedPair = state.highlightedPair ?: idlePair,
                         isDeleteMode = state.isDeleteMode,
                         activeBooster = state.activeBooster,
                         nextUnlockIndex = state.nextUnlockIndex,
@@ -384,7 +406,7 @@ fun GameScreen(viewModel: GameViewModel) {
             // 5. Pasek akcji: Energia | Mnożnik x1/x2 | 3 Boostery (Łopatka, Konewka, Nawóz)
             ActionBoosterBar(
                 state = state,
-                onOpenEnergy = viewModel::openEnergyDialog,
+                onOpenEnergy = if (state.settings.zen) viewModel::openInfoDialog else viewModel::openEnergyDialog,
                 onToggleMultiplier = viewModel::onToggleMultiplier,
                 onToggleBooster = viewModel::onToggleBooster
             )
@@ -479,6 +501,8 @@ fun GameScreen(viewModel: GameViewModel) {
 
         if (state.showInfoDialog) {
             InfoEncyclopediaDialog(
+                mergeCounts = board.mergeCounts,
+                preferences = { GamePreferences(viewModel, state.settings) },
                 theme = theme,
                 highestDiscoveredLevel = state.boardState.highestDiscoveredLevel,
                 soundEnabled = state.settings.soundEnabled,
@@ -511,6 +535,7 @@ fun GameScreen(viewModel: GameViewModel) {
 
         if (state.showStageMapDialog) {
             StageChapterMapDialog(
+                onReplay = { replay = it },
                 currentStageIndex = state.boardState.stageIndex,
                 stageStars = state.boardState.stageStars,
                 totalStarsEarned = state.boardState.totalStarsEarned,
@@ -608,6 +633,7 @@ fun GameScreen(viewModel: GameViewModel) {
 
 @Composable
 private fun TopHeaderBar(
+    onUndo: () -> Unit,
     state: GameUiState,
     onOpenInfo: () -> Unit,
     onOpenAchievements: () -> Unit,
@@ -787,6 +813,15 @@ private fun TopHeaderBar(
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
+            }
+
+            GlossyCircleButton(
+                enabled = state.canUndo,
+                onClick = onUndo, topColor = CasualColors.BlueTop,
+                bottomColor = CasualColors.BlueBottom, ringColor = CasualColors.GoldMain,
+                size = 34.dp, modifier = Modifier.semantics { contentDescription = "Cofnij ruch" }
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(18.dp), tint = Color.White)
             }
 
             GlossyCircleButton(
@@ -988,7 +1023,7 @@ private fun TopHeaderBar(
 }
 
 @Composable
-private fun OrderCard(
+internal fun OrderCard(
     theme: ThemeConfig,
     boardState: BoardSaveState,
     order: OrderState,
@@ -1377,7 +1412,7 @@ private fun DailyGrindStrip(
             .fillMaxWidth()
             .heightIn(min = 26.dp)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Dzienny Grind: $progress z $safeTarget" }
+            .semantics { contentDescription = "Dzienny zbiór: $progress z $safeTarget" }
     ) {
         Row(
             modifier = Modifier
@@ -1387,7 +1422,7 @@ private fun DailyGrindStrip(
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             CasualShadowText(
-                text = "Dzienny Grind: $progress/$safeTarget",
+                text = "Dzienny zbiór: $progress/$safeTarget",
                 color = CasualColors.GoldLight,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -1570,14 +1605,14 @@ private fun ActionBoosterBar(
         // 1. Pigułka Energii
         GlossyPillButton(
             onClick = onOpenEnergy,
-            topColor = if (board.energy <= 5) CasualColors.RedTop else CasualColors.BlueTop,
-            bottomColor = if (board.energy <= 5) CasualColors.RedBottom else CasualColors.BlueBottom,
+            topColor = if (!state.settings.zen && board.energy <= 5) CasualColors.RedTop else CasualColors.BlueTop,
+            bottomColor = if (!state.settings.zen && board.energy <= 5) CasualColors.RedBottom else CasualColors.BlueBottom,
             borderColor = CasualColors.GoldLight,
             cornerRadius = 11.dp,
             contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp),
             modifier = Modifier
                 .height(34.dp)
-                .semantics { contentDescription = "Energia ${board.energy} z ${board.maxEnergy}" }
+                .semantics { contentDescription = if (state.settings.zen) "Zen" else "Energia ${board.energy} z ${board.maxEnergy}" }
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1587,7 +1622,7 @@ private fun ActionBoosterBar(
                     EnergyBoltIllustration()
                 }
                 CasualShadowText(
-                    text = "${board.energy}/${board.maxEnergy}",
+                    text = if (state.settings.zen) "∞ Zen" else "${board.energy}/${board.maxEnergy}",
                     color = Color.White,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -1955,7 +1990,7 @@ private fun GeneratorFooter(
                     GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey)
                 }
 
-                if (!hasX3Charges) {
+                if (!hasX3Charges && !state.settings.zen) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)

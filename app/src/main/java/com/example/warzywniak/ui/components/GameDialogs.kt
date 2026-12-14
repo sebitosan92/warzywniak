@@ -724,6 +724,8 @@ fun BackpackDialog(
 
 @Composable
 fun InfoEncyclopediaDialog(
+    mergeCounts: Map<Int, Int>,
+    preferences: @Composable () -> Unit,
     theme: ThemeConfig,
     highestDiscoveredLevel: Int,
     soundEnabled: Boolean,
@@ -843,6 +845,7 @@ fun InfoEncyclopediaDialog(
                     fontWeight = FontWeight.ExtraBold,
                     color = CasualColors.DarkWoodOutline
                 )
+                Text("Liczby pokazują przedmioty utworzone przez łączenie od wersji 1.2.", fontSize = 11.sp)
                 val columns = if (theme.items.size >= 9) 5 else 4
                 val rows = theme.items.chunked(columns)
                 rows.forEach { rowItems ->
@@ -882,6 +885,7 @@ fun InfoEncyclopediaDialog(
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
+                                if (discovered && item.level > 1) Text("× ${mergeCounts[item.level] ?: 0}", fontSize = 10.sp)
                             }
                         }
                         repeat(columns - rowItems.size) {
@@ -917,6 +921,7 @@ fun InfoEncyclopediaDialog(
                         icon = if (vibrationEnabled) Icons.Rounded.Vibration else Icons.Rounded.MobileOff,
                         onToggle = onToggleVibration
                     )
+                    preferences()
                 }
             }
 
@@ -1735,7 +1740,7 @@ fun StageRewardDialog(
     val nextChapter = GameEngine.chapterNameForStage(nextStageIndex)
 
     CasualDialogShell(
-        title = "Etap $completedStageNumber ukończony!",
+        title = if (completedStageNumber == GameEngine.TOTAL_STAGES) "Wielki Jarmark ukończony!" else "Etap $completedStageNumber ukończony!",
         onDismiss = onContinue,
         showCloseButton = false
     ) {
@@ -1770,7 +1775,9 @@ fun StageRewardDialog(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Etap $completedStageNumber: $completedChapter",
+                text = if (completedStageNumber == GameEngine.TOTAL_STAGES)
+                    "🏆 Wszystkie 50 etapów za Tobą! Od małego straganu po Wielki Jarmark. Na mapie możesz poprawić swoje rekordy."
+                else "Etap $completedStageNumber: $completedChapter",
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = CasualColors.DarkWoodOutline,
@@ -1889,7 +1896,7 @@ fun StageRewardDialog(
                 bottomColor = CasualColors.GreenBottom,
                 modifier = Modifier.fillMaxWidth(0.75f)
             ) {
-                CasualShadowText(text = "Następny etap", fontSize = 15.sp)
+                CasualShadowText(text = if (completedStageNumber == GameEngine.TOTAL_STAGES) "Nowa wyprawa" else "Następny etap", fontSize = 15.sp)
             }
         }
     }
@@ -3684,6 +3691,7 @@ fun EnergyRefillDialog(
 
 @Composable
 fun StageChapterMapDialog(
+    onReplay: (Int) -> Unit,
     currentStageIndex: Int,
     stageStars: Map<Int, Int>,
     totalStarsEarned: Int,
@@ -3699,7 +3707,7 @@ fun StageChapterMapDialog(
     )
 
     CasualDialogShell(
-        title = "Mapa 50 Etapów",
+        title = "Mapa • powtórz ukończony etap",
         onDismiss = onDismiss,
         headerLeadingIcon = {
             Icon(
@@ -3824,6 +3832,7 @@ fun StageChapterMapDialog(
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .clickable(enabled = isDoneStage) { onReplay(stNum - 1) }
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(
                                                     when {

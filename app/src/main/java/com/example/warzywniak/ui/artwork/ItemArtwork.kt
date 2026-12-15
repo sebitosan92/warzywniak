@@ -31,6 +31,12 @@ fun ItemIllustration(
     isSilhouette: Boolean = false,
     silhouetteColor: Color = Color(0xFFB88856)
 ) {
+    if (artworkKey.startsWith("veg_")) {
+        val item = com.example.warzywniak.data.ThemeCatalog.byId("warzywniak")
+            .items.firstOrNull { it.artworkKey == artworkKey }
+        if (item != null) return MarketSprite(item.level - 1, modifier,
+            if (isSilhouette) ColorFilter.tint(silhouetteColor.copy(alpha = 0.72f)) else null)
+    }
     if (artworkKey.startsWith("flw_")) {
         val item = com.example.warzywniak.data.ThemeCatalog.byId("kwiaciarnia_rozana")
             .items.firstOrNull { it.artworkKey == artworkKey }

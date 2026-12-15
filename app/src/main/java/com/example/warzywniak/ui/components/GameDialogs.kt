@@ -76,6 +76,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.offset
 import com.example.warzywniak.ui.artwork.BoutiqueSprite
 import com.example.warzywniak.ui.artwork.LocalNight
+import com.example.warzywniak.ui.artwork.LocalMarket
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -136,13 +138,15 @@ internal fun CasualDialogShell(
     title: String,
     onDismiss: () -> Unit,
     showCloseButton: Boolean = true,
+    marketShop: Boolean = false,
     headerLeadingIcon: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val night = LocalNight.current
     val trim = if (night) listOf(Color(0xFF326384), Color(0xFF103454), Color(0xFF062037))
         else listOf(Color(0xFFFFCF85),Color(0xFFC0773B),Color(0xFF83421F))
-    val paper = if (night) listOf(Color(0xFFE1EAFB),Color(0xFFB6CEE1))
+    val paper = if (marketShop) listOf(Color(0xFF603019),Color(0xFFA5622D),Color(0xFF582C12))
+        else if (night) listOf(Color(0xFFE1EAFB),Color(0xFFB6CEE1))
         else listOf(Color(0xFFFFF8E7),Color(0xFFFFDBA0))
     Dialog(
         onDismissRequest = onDismiss,
@@ -171,6 +175,7 @@ internal fun CasualDialogShell(
                     .border(1.5.dp, CasualColors.GoldDark.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .padding(14.dp)
             ) {
+                if (marketShop) StripedAwning()
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
@@ -190,7 +195,7 @@ internal fun CasualDialogShell(
                             }
                             CasualShadowText(
                                 text = title,
-                                color = if (night) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
+                                color = if (night || LocalMarket.current) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
                                 shadowColor = Color.Transparent,
                                 maxLines = 2,
                                 textAlign = TextAlign.Center,
@@ -1929,7 +1934,8 @@ fun ShopDialog(
     val upgrades = boardState.shopUpgrades
 
     CasualDialogShell(
-        title = "Sklep • ${theme.name}",
+        marketShop = LocalMarket.current,
+        title = if (LocalMarket.current) "Sklep" else "Sklep • ${theme.name}",
         onDismiss = onDismiss,
         headerLeadingIcon = {
             Box(modifier = Modifier.size(28.dp)) {
@@ -2057,92 +2063,94 @@ fun ShopDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (selectedTab == 0) {
-                    BoosterShopCard(
-                        title = "Łopatka",
-                        subtitle = "Odkopuje zablokowane pole lub usuwa przeszkodę",
-                        ownedCount = boardState.shovelBoosterCount,
-                        coinCost = GameEngine.PRICE_BOOSTER_SHOVEL_COINS,
-                        gemCost = GameEngine.PRICE_BOOSTER_SHOVEL_GEMS,
-                        coins = boardState.coins,
-                        gems = boardState.gems,
-                        iconBg = Color(0xFFFFF8E1),
-                        iconContent = { BoosterIconIllustration("SHOVEL") },
-                        onBuyCoins = { onBuyBooster(BoosterType.SHOVEL, false) },
-                        onBuyGems = { onBuyBooster(BoosterType.SHOVEL, true) }
-                    )
-
-                    BoosterShopCard(
-                        title = "Konewka",
-                        subtitle = "Czyści lód, chwasty i gąsienice oraz wyhoduje pędy",
-                        ownedCount = boardState.wateringBoosterCount,
-                        coinCost = GameEngine.PRICE_BOOSTER_WATERING_COINS,
-                        gemCost = GameEngine.PRICE_BOOSTER_WATERING_GEMS,
-                        coins = boardState.coins,
-                        gems = boardState.gems,
-                        iconBg = Color(0xFFE0F7FA),
-                        iconContent = { BoosterIconIllustration("WATERING_CAN") },
-                        onBuyCoins = { onBuyBooster(BoosterType.WATERING_CAN, false) },
-                        onBuyGems = { onBuyBooster(BoosterType.WATERING_CAN, true) }
-                    )
-
-                    BoosterShopCard(
-                        title = "Nawóz",
-                        subtitle = "Natychmiast podnosi dowolne warzywo o +1 poziom",
-                        ownedCount = boardState.fertilizerBoosterCount,
-                        coinCost = GameEngine.PRICE_BOOSTER_FERTILIZER_COINS,
-                        gemCost = GameEngine.PRICE_BOOSTER_FERTILIZER_GEMS,
-                        coins = boardState.coins,
-                        gems = boardState.gems,
-                        iconBg = Color(0xFFDCFCE7),
-                        iconContent = { BoosterIconIllustration("FERTILIZER") },
-                        onBuyCoins = { onBuyBooster(BoosterType.FERTILIZER, false) },
-                        onBuyGems = { onBuyBooster(BoosterType.FERTILIZER, true) }
-                    )
-
-                    ShopRowCard(
-                        title = "Karta WILD (Joker)",
-                        subtitle = "Łączy się z każdym warzywem na planszy (+1 poz.)",
-                        cost = GameEngine.PRICE_WILD_CARD,
-                        canAfford = boardState.coins >= GameEngine.PRICE_WILD_CARD,
-                        iconBg = Color(0xFFEDE9FE),
-                        iconContent = { ItemIllustration(artworkKey = "special_wild") },
-                        onClick = onBuyWildCard
-                    )
-
-                    ShopRowCard(
-                        title = "Super-Koszyk x3 (${GameEngine.X3_PACK_CHARGES} rzutów)",
-                        subtitle = "${GameEngine.X3_PACK_CHARGES} darmowych rzutów poziomu 3–4 z koszyka",
-                        cost = GameEngine.PRICE_X3_PACK,
-                        canAfford = boardState.coins >= GameEngine.PRICE_X3_PACK,
-                        iconBg = Color(0xFFFCE7F3),
-                        iconContent = { GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey) },
-                        onClick = onBuyX3Pack
-                    )
-
-                    val lvl3 = theme.itemForLevel(3)
-                    if (lvl3 != null) {
-                        ShopRowCard(
-                            title = "Świeża Dostawa (Poz. 3)",
-                            subtitle = "Dodaje „${lvl3.name}” na planszę lub do plecaka",
-                            cost = GameEngine.PRICE_SUPPLY_LVL3,
-                            canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL3,
-                            iconBg = theme.palette.tileOpenLight,
-                            iconContent = { ItemIllustration(artworkKey = lvl3.artworkKey) },
-                            onClick = { onBuySupply(3, GameEngine.PRICE_SUPPLY_LVL3) }
+                    ShopShelves {
+                        BoosterShopCard(
+                            title = "Łopatka",
+                            subtitle = "Odkopuje zablokowane pole lub usuwa przeszkodę",
+                            ownedCount = boardState.shovelBoosterCount,
+                            coinCost = GameEngine.PRICE_BOOSTER_SHOVEL_COINS,
+                            gemCost = GameEngine.PRICE_BOOSTER_SHOVEL_GEMS,
+                            coins = boardState.coins,
+                            gems = boardState.gems,
+                            iconBg = Color(0xFFFFF8E1),
+                            iconContent = { BoosterIconIllustration("SHOVEL") },
+                            onBuyCoins = { onBuyBooster(BoosterType.SHOVEL, false) },
+                            onBuyGems = { onBuyBooster(BoosterType.SHOVEL, true) }
                         )
-                    }
 
-                    val lvl4 = theme.itemForLevel(4)
-                    if (lvl4 != null && (boardState.highestDiscoveredLevel >= 4 || boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4)) {
-                        ShopRowCard(
-                            title = "Świeża Dostawa (Poz. 4)",
-                            subtitle = "Dodaje „${lvl4.name}” na planszę lub do plecaka",
-                            cost = GameEngine.PRICE_SUPPLY_LVL4,
-                            canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4,
-                            iconBg = theme.palette.tileOpenLight,
-                            iconContent = { ItemIllustration(artworkKey = lvl4.artworkKey) },
-                            onClick = { onBuySupply(4, GameEngine.PRICE_SUPPLY_LVL4) }
+                        BoosterShopCard(
+                            title = "Konewka",
+                            subtitle = "Czyści lód, chwasty i gąsienice oraz wyhoduje pędy",
+                            ownedCount = boardState.wateringBoosterCount,
+                            coinCost = GameEngine.PRICE_BOOSTER_WATERING_COINS,
+                            gemCost = GameEngine.PRICE_BOOSTER_WATERING_GEMS,
+                            coins = boardState.coins,
+                            gems = boardState.gems,
+                            iconBg = Color(0xFFE0F7FA),
+                            iconContent = { BoosterIconIllustration("WATERING_CAN") },
+                            onBuyCoins = { onBuyBooster(BoosterType.WATERING_CAN, false) },
+                            onBuyGems = { onBuyBooster(BoosterType.WATERING_CAN, true) }
                         )
+
+                        BoosterShopCard(
+                            title = "Nawóz",
+                            subtitle = "Natychmiast podnosi dowolne warzywo o +1 poziom",
+                            ownedCount = boardState.fertilizerBoosterCount,
+                            coinCost = GameEngine.PRICE_BOOSTER_FERTILIZER_COINS,
+                            gemCost = GameEngine.PRICE_BOOSTER_FERTILIZER_GEMS,
+                            coins = boardState.coins,
+                            gems = boardState.gems,
+                            iconBg = Color(0xFFDCFCE7),
+                            iconContent = { BoosterIconIllustration("FERTILIZER") },
+                            onBuyCoins = { onBuyBooster(BoosterType.FERTILIZER, false) },
+                            onBuyGems = { onBuyBooster(BoosterType.FERTILIZER, true) }
+                        )
+
+                        ShopRowCard(shelf = true,
+                            title = "Karta WILD (Joker)",
+                            subtitle = "Łączy się z każdym warzywem na planszy (+1 poz.)",
+                            cost = GameEngine.PRICE_WILD_CARD,
+                            canAfford = boardState.coins >= GameEngine.PRICE_WILD_CARD,
+                            iconBg = Color(0xFFEDE9FE),
+                            iconContent = { ItemIllustration(artworkKey = "special_wild") },
+                            onClick = onBuyWildCard
+                        )
+
+                        ShopRowCard(shelf = true,
+                            title = "Super-Koszyk x3 (${GameEngine.X3_PACK_CHARGES} rzutów)",
+                            subtitle = "${GameEngine.X3_PACK_CHARGES} darmowych rzutów poziomu 3–4 z koszyka",
+                            cost = GameEngine.PRICE_X3_PACK,
+                            canAfford = boardState.coins >= GameEngine.PRICE_X3_PACK,
+                            iconBg = Color(0xFFFCE7F3),
+                            iconContent = { GeneratorIllustration(generatorArtworkKey = theme.generatorArtworkKey) },
+                            onClick = onBuyX3Pack
+                        )
+
+                        val lvl3 = theme.itemForLevel(3)
+                        if (lvl3 != null) {
+                            ShopRowCard(shelf = true,
+                                title = "Świeża Dostawa (Poz. 3)",
+                                subtitle = "Dodaje „${lvl3.name}” na planszę lub do plecaka",
+                                cost = GameEngine.PRICE_SUPPLY_LVL3,
+                                canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL3,
+                                iconBg = theme.palette.tileOpenLight,
+                                iconContent = { ItemIllustration(artworkKey = lvl3.artworkKey) },
+                                onClick = { onBuySupply(3, GameEngine.PRICE_SUPPLY_LVL3) }
+                            )
+                        }
+
+                        val lvl4 = theme.itemForLevel(4)
+                        if (lvl4 != null && (boardState.highestDiscoveredLevel >= 4 || boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4)) {
+                            ShopRowCard(shelf = true,
+                                title = "Świeża Dostawa (Poz. 4)",
+                                subtitle = "Dodaje „${lvl4.name}” na planszę lub do plecaka",
+                                cost = GameEngine.PRICE_SUPPLY_LVL4,
+                                canAfford = boardState.coins >= GameEngine.PRICE_SUPPLY_LVL4,
+                                iconBg = theme.palette.tileOpenLight,
+                                iconContent = { ItemIllustration(artworkKey = lvl4.artworkKey) },
+                                onClick = { onBuySupply(4, GameEngine.PRICE_SUPPLY_LVL4) }
+                            )
+                        }
                     }
                 } else if (selectedTab == 1) {
                     val backpackCost = GameEngine.upgradeCost(upgrades, UpgradeType.BACKPACK)
@@ -2206,7 +2214,7 @@ fun ShopDialog(
                     if (onOpenInterior != null) {
                         GlossyPillButton(onClick = onOpenInterior, modifier = Modifier.fillMaxWidth(),
                             topColor = CasualColors.GreenTop, bottomColor = CasualColors.GreenBottom) {
-                            CasualShadowText("Urządź kwiaciarnię")
+                            CasualShadowText(if (LocalMarket.current) "Urządź stoisko" else "Urządź kwiaciarnię")
                         }
                     }
                     CozyCatalog.decorations.forEach { decor ->
@@ -2243,6 +2251,63 @@ fun ShopDialog(
 }
 
 @Composable
+private fun StripedAwning() {
+    val index = com.example.warzywniak.data.MarketRoom.index(com.example.warzywniak.ui.artwork.LocalRoom.current,1)
+    val color = listOf(Color(0xFF56891F),Color(0xFFC93625),Color(0xFF3068BF))[index]
+    Canvas(Modifier.fillMaxWidth().height(35.dp)) {
+        val w = size.width/10
+        val h = size.height*.58f
+        repeat(10) { i ->
+            val x = i*w
+            val cloth = if (i%2 == 0) color else Color(0xFFFFF1C5)
+            drawRect(Brush.verticalGradient(listOf(cloth,androidx.compose.ui.graphics.lerp(cloth,Color.White,.29f),cloth),endY=h),Offset(x,0f),
+                androidx.compose.ui.geometry.Size(w,h))
+            drawArc(cloth,0f,180f,true,Offset(x,h*.30f),androidx.compose.ui.geometry.Size(w,h*1.4f))
+        }
+    }
+}
+
+@Composable
+private fun ShopShelves(content: @Composable () -> Unit) {
+    if (!LocalMarket.current) {
+        content()
+        return
+    }
+    Layout(content=content,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xFF602E0C),Color(0xFFA06532),Color(0xFF602E0C))))
+        .padding(5.dp)) { children, constraints ->
+        val gap = 6.dp.roundToPx()
+        val columns = if (constraints.maxWidth >= 247.dp.roundToPx() && fontScale <= 1.25f) 2 else 1
+        val width = (constraints.maxWidth-gap*(columns-1))/columns
+        val rows = children.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(width)) }.chunked(columns)
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        layout(constraints.maxWidth,heights.sum()+gap*(rows.size-1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { i,row ->
+                row.forEachIndexed { j,card -> card.placeRelative(j*(width+gap), y+heights[i]-card.height) }
+                y += heights[i]+gap
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketOffer(title: String, subtitle: String, icon: @Composable () -> Unit,
+                        owned: Int? = null, actions: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(if (LocalNight.current) Color(0xFFE0E9D3)
+        else Color(0xFFFFF3D9),RoundedCornerShape(11.dp))
+        .border(1.dp,CasualColors.GoldMain,RoundedCornerShape(11.dp)).padding(5.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.size(47.dp)) { icon() }
+        Text(title, fontSize=12.sp,lineHeight=14.sp,fontWeight=FontWeight.Black,
+            textAlign=TextAlign.Center,color=CasualColors.DarkWoodOutline)
+        if (owned != null) Text("Masz: $owned",fontSize=10.sp,color=CasualColors.DarkWoodOutline)
+        Text(subtitle,fontSize=10.sp,lineHeight=12.sp,textAlign=TextAlign.Center,color=CasualColors.DarkWoodOutline)
+        actions()
+    }
+}
+
+@Composable
 private fun BoosterShopCard(
     title: String,
     subtitle: String,
@@ -2256,6 +2321,45 @@ private fun BoosterShopCard(
     onBuyCoins: () -> Unit,
     onBuyGems: () -> Unit
 ) {
+    val prices: @Composable () -> Unit = {
+        GlossyPillButton(
+            onClick = onBuyCoins,
+            enabled = coins >= coinCost,
+            topColor = CasualColors.GreenTop,
+            bottomColor = CasualColors.GreenBottom,
+            borderColor = CasualColors.GoldLight,
+            cornerRadius = 9.dp,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(12.dp)) {
+                    CoinIllustration()
+                }
+                Spacer(modifier = Modifier.width(3.dp))
+                CasualShadowText(text = "$coinCost", fontSize = 10.5.sp)
+            }
+        }
+        GlossyPillButton(
+            onClick = onBuyGems,
+            enabled = gems >= gemCost,
+            topColor = CasualColors.BlueTop,
+            bottomColor = CasualColors.BlueBottom,
+            borderColor = Color(0xFFB3E5FC),
+            cornerRadius = 9.dp,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(12.dp)) {
+                    GemIllustration()
+                }
+                Spacer(modifier = Modifier.width(3.dp))
+                CasualShadowText(text = "$gemCost", fontSize = 10.5.sp)
+            }
+        }
+    }
+    if (LocalMarket.current) return MarketOffer(title,subtitle,iconContent,ownedCount) {
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { prices() }
+    }
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF3D9),
@@ -2322,42 +2426,7 @@ private fun BoosterShopCard(
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                GlossyPillButton(
-                    onClick = onBuyCoins,
-                    enabled = coins >= coinCost,
-                    topColor = CasualColors.GreenTop,
-                    bottomColor = CasualColors.GreenBottom,
-                    borderColor = CasualColors.GoldLight,
-                    cornerRadius = 9.dp,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(12.dp)) {
-                            CoinIllustration()
-                        }
-                        Spacer(modifier = Modifier.width(3.dp))
-                        CasualShadowText(text = "$coinCost", fontSize = 10.5.sp)
-                    }
-                }
-                GlossyPillButton(
-                    onClick = onBuyGems,
-                    enabled = gems >= gemCost,
-                    topColor = CasualColors.BlueTop,
-                    bottomColor = CasualColors.BlueBottom,
-                    borderColor = Color(0xFFB3E5FC),
-                    cornerRadius = 9.dp,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(12.dp)) {
-                            GemIllustration()
-                        }
-                        Spacer(modifier = Modifier.width(3.dp))
-                        CasualShadowText(text = "$gemCost", fontSize = 10.5.sp)
-                    }
-                }
-            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { prices() }
         }
     }
 }
@@ -2370,6 +2439,7 @@ private fun ShopRowCard(
     canAfford: Boolean,
     iconBg: Color,
     iconContent: @Composable () -> Unit,
+    shelf: Boolean = false,
     badgeText: String? = null,
     disabledLabel: String? = null,
     buttonTopColor: Color = CasualColors.GreenTop,
@@ -2378,6 +2448,17 @@ private fun ShopRowCard(
     onClick: () -> Unit
 ) {
     val isButtonEnabled = buttonEnabledOverride ?: (canAfford && cost != null)
+    if (LocalMarket.current && shelf && cost != null) {
+        return MarketOffer(title,subtitle,iconContent) {
+            GlossyPillButton(onClick=onClick,enabled=isButtonEnabled,topColor=buttonTopColor,bottomColor=buttonBottomColor,
+                contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(15.dp)) { CoinIllustration() }
+                    CasualShadowText(" $cost",fontSize=12.sp)
+                }
+            }
+        }
+    }
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF3D9),

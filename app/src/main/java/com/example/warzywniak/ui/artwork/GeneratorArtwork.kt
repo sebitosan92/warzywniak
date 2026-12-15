@@ -25,6 +25,7 @@ fun GeneratorIllustration(
     generatorArtworkKey: String,
     modifier: Modifier = Modifier
 ) {
+    if (generatorArtworkKey == "gen_basket") return MarketSprite(12, modifier)
     if (generatorArtworkKey == "gen_watering_can") return BoutiqueSprite(2, modifier)
     Canvas(modifier = modifier.fillMaxSize()) {
         when (generatorArtworkKey) {
@@ -107,7 +108,19 @@ fun ThemeTileWatermark(
     tint: Color = Color(0x285C3A21)
 ) {
     when {
-        themeId == "warzywniak" -> ShoppingCartWatermark(color = tint, modifier = modifier)
+        themeId == "warzywniak" -> Canvas(modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val leaf = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w*.27f,h*.73f)
+                cubicTo(w*.11f,h*.32f,w*.52f,h*.17f,w*.85f,h*.13f)
+                cubicTo(w*.83f,h*.62f,w*.65f,h*.85f,w*.27f,h*.73f)
+                close()
+            }
+            drawPath(leaf,tint)
+            drawLine(Color.White.copy(alpha=.52f),Offset(w*.22f,h*.8f),Offset(w*.70f,h*.29f),w*.045f)
+            drawLine(tint,Offset(w*.13f,h*.88f),Offset(w*.29f,h*.71f),w*.06f)
+        }
         themeId == "kwiaciarnia" || themeId.startsWith("kwiaciarnia") ->
             FlowerTileWatermark(color = tint, modifier = modifier)
         themeId == "kawiarnia" || themeId.contains("kawiarnia") ->
@@ -278,7 +291,7 @@ private fun SnowflakeTileWatermark(
 fun ShopIconIllustration(
     modifier: Modifier = Modifier
 ) {
-    BoutiqueSprite(1, modifier)
+    if (LocalMarket.current) MarketSprite(13, modifier) else BoutiqueSprite(1, modifier)
 }
 
 @Composable

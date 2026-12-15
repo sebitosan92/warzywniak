@@ -21,18 +21,18 @@ class FlowerVisualTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun compareLightingAndDensity() {
-        val theme = ThemeCatalog.byId(ThemeCatalog.KWIACIARNIA_ID)
+        val market = InstrumentationRegistry.getArguments().getString("world") == "market"
+        val theme = ThemeCatalog.byId(if (market) ThemeCatalog.WARZYWNIAK_ID else ThemeCatalog.KWIACIARNIA_ID)
         val initial = GameEngine.replayBoard(theme,0)
         var ui by mutableStateOf(GameUiState(theme,initial,AppSettings(hints=false)))
         var night by mutableStateOf(false)
-        var interior by mutableStateOf(false)
         compose.setContent {
             val vm: GameViewModel = viewModel()
             MaterialTheme {
                 CompositionLocalProvider(LocalNight provides night,
                     LocalRoom provides ui.cozyProfile.activeDecorations) {
                     BoutiqueArt {
-                        if (interior) FlowerRoomScreen(ui,vm) {} else GameContent(vm,ui)
+                        GameContent(vm,ui)
                     }
                 }
             }
@@ -46,7 +46,8 @@ class FlowerVisualTest {
             // Wait for the surface compositor, including the separate dialog window.
             test.waitForIdleSync()
             android.os.SystemClock.sleep(if (key.startsWith("stage") || key.startsWith("chair")) 1600L else 700L)
-            val file = File(test.targetContext.externalCacheDir,"$key.png")
+            val name = if (market) "market_$key" else key
+            val file = File(test.targetContext.externalCacheDir,"$name.png")
             val bmp = checkNotNull(test.uiAutomation.takeScreenshot())
             file.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG,100,it)) }
             bmp.recycle()
@@ -69,9 +70,10 @@ class FlowerVisualTest {
                 capture("stage${stage+1}_$dark")
             }
         }
-        interior=true
+        compose.onNodeWithContentDescription("Wystrój i dekoracje straganu").performClick()
         for (seat in 0..2) {
-            val items = setOf("flower_seat_$seat","flower_light_2","flower_basket_1","flower_rug_1","decor_cat")
+            val items = if (market) setOf("market_cart_$seat","market_awning_$seat","market_crate_$seat",
+                "market_lights_$seat","decor_cat") else setOf("flower_seat_$seat","flower_light_2","flower_basket_1","flower_rug_1","decor_cat")
             ui=ui.copy(cozyProfile=CozyProfileState(activeDecorations=items,ownedDecorations=items))
             for (dark in listOf(false,true)) {
                 night=dark
@@ -81,7 +83,12 @@ class FlowerVisualTest {
             }
         }
 
-        interior = false
+        if (market) {
+            compose.onNodeWithText("Markiza").performClick()
+            compose.onNodeWithText("Wiśniowa").assertIsDisplayed()
+        }
+        compose.onNodeWithText("Wróć do gry").performClick()
+        compose.onNodeWithText("DOSTARCZ!").assertIsDisplayed()
         val base = ui.copy(boardState = initial.copy(coins = 5498, gems = 15,
             backpack = listOf(1,2,3,GameEngine.WILD_CARD_LEVEL), highestDiscoveredLevel = 8))
         val panels = mapOf(

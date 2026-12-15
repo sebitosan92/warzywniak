@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.warzywniak.data.FlowerRoom
+import com.example.warzywniak.data.MarketRoom
+import com.example.warzywniak.data.ThemeCatalog
 import com.example.warzywniak.ui.artwork.*
 import com.example.warzywniak.ui.components.*
 import com.example.warzywniak.viewmodel.GameUiState
@@ -51,71 +53,78 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val active = state.cozyProfile.activeDecorations
     val night = LocalNight.current
-    val chosen = FlowerRoom.selected(active,slot)
+    val market = state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID
+    val catalog = if (market) MarketRoom else FlowerRoom
+    val labels = if (market) MarketRoom.labels else FlowerRoom.labels
+    val chosen = catalog.selected(active,slot)
     val profile = state.cozyProfile
     Column(Modifier.fillMaxSize().background(Color(0xFF173344)),horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.widthIn(max = 580.dp).fillMaxWidth().weight(1f).clipToBounds()) {
-            ShopInterior(Modifier.wrapContentHeight(Alignment.Top,unbounded = true).height(maxHeight * 1.24f))
-            fun at(x: Float,y: Float,width: Float,height: Float) = Modifier
-                .offset(maxWidth*x,maxHeight*y*1.24f).size(maxWidth*width,maxHeight*height*1.24f)
-            val filter = if (night) ColorFilter.colorMatrix(ColorMatrix().apply {
-                setToScale(.88f,.88f,.98f,1f)
-            }) else null
-            fun item(slotId: Int, modifier: Modifier): Modifier = modifier
-                .semantics { contentDescription = "Zmień " + listOf("fotel","lampę","kwiaty","dywan")[slotId] }
-                .clickable { slot = slotId }
-            val pulse = rememberInfiniteTransition(label="Światło").animateFloat(
-                initialValue=.82f,targetValue=1f,
-                animationSpec=infiniteRepeatable(tween(2250),RepeatMode.Reverse),label="Lampa")
-            Canvas(Modifier.fillMaxSize()) {
-                for (x in listOf(.165f,.50f)) {
-                    val start = Offset(size.width*x,size.height*.17f)
-                    val end = Offset(start.x,size.height*.248f)
-                    drawLine(Color(0xFF76421E), start,end,3.dp.toPx())
-                    drawLine(Color(0xFFFFDA85),start,end,1.dp.toPx())
-                }
-            }
-            // Anchor shadows and the cat to the drawn furniture, independent of screen ratio.
-            Box(item(3, at(.13f,.61f,.72f,.215f)), contentAlignment = Alignment.Center) {
-                FloorShadow(.8f, .52f)
-                BoutiqueSprite(roomIcon(active,3), tint=filter)
-            }
-            BoxWithConstraints(item(0,at(.01f,.465f,.41f,.245f)),contentAlignment=Alignment.Center) {
-                val side = minOf(maxWidth,maxHeight)
-                Box(Modifier.size(side)) {
-                    FloorShadow(.94f,.18f)
-                    val chair = roomIcon(active,0)
-                    BoutiqueSprite(chair, tint=filter)
-                    if ("decor_cat" in active) {
-                        val seatY = when (chair) {
-                            38 -> .285f
-                            39 -> .246f
-                            else -> .275f
-                        }
-                        BoutiqueSprite(22, Modifier.offset(side * .22f, side * seatY)
-                            .size(side * .56f).clickable { vm.onDecorationTapped("decor_cat") }
-                            .graphicsLayer {
-                                transformOrigin = TransformOrigin(.5f,.85f)
-                                scaleY = .85f + (pulse.value - .82f)*.09f
-                            },filter)
+            if (market) {
+                MarketScene(active, { slot = it }, vm::onDecorationTapped)
+            } else {
+                ShopInterior(Modifier.wrapContentHeight(Alignment.Top,unbounded = true).height(maxHeight * 1.24f))
+                fun at(x: Float,y: Float,width: Float,height: Float) = Modifier
+                    .offset(maxWidth*x,maxHeight*y*1.24f).size(maxWidth*width,maxHeight*height*1.24f)
+                val filter = if (night) ColorFilter.colorMatrix(ColorMatrix().apply {
+                    setToScale(.88f,.88f,.98f,1f)
+                }) else null
+                fun item(slotId: Int, modifier: Modifier): Modifier = modifier
+                    .semantics { contentDescription = "Zmień " + listOf("fotel","lampę","kwiaty","dywan")[slotId] }
+                    .clickable { slot = slotId }
+                val pulse = rememberInfiniteTransition(label="Światło").animateFloat(
+                    initialValue=.82f,targetValue=1f,
+                    animationSpec=infiniteRepeatable(tween(2250),RepeatMode.Reverse),label="Lampa")
+                Canvas(Modifier.fillMaxSize()) {
+                    for (x in listOf(.165f,.50f)) {
+                        val start = Offset(size.width*x,size.height*.17f)
+                        val end = Offset(start.x,size.height*.248f)
+                        drawLine(Color(0xFF76421E), start,end,3.dp.toPx())
+                        drawLine(Color(0xFFFFDA85),start,end,1.dp.toPx())
                     }
                 }
-            }
-            Canvas(at(.29f,.14f,.42f,.26f)) {
-                drawCircle(Brush.radialGradient(listOf(Color(0x99FFDA78),Color.Transparent)),
-                    alpha = pulse.value * if(night) 1f else .38f)
-            }
-            BoutiqueSprite(roomIcon(active,1), item(1,at(.36f,.15f,.28f,.16f)),filter)
-            BoutiqueSprite(roomIcon(active,2), item(2,at(.04f,.16f,.25f,.14f)),filter)
-            fun extra(id: String, modifier: Modifier) = modifier.clickable { vm.onDecorationTapped(id) }
-            if ("decor_gramophone" in active) BoutiqueSprite(20, extra("decor_gramophone",at(.4f,.42f,.21f,.135f)),filter)
-            if ("decor_bunting" in active) BoutiqueSprite(23, at(.64f,.125f,.33f,.14f))
-            if ("decor_lights" in active) BoutiqueSprite(24, at(.33f,.16f,.34f,.09f).graphicsLayer { alpha = pulse.value })
-            if ("decor_flowers" in active) BoutiqueSprite(21, extra("decor_flowers",at(.695f,.565f,.29f,.13f)),filter)
-            CarvedSign(at(.11f,.094f,.78f,.078f))
-            Box(at(.11f,.094f,.78f,.078f),contentAlignment = Alignment.Center) {
-                Text("Kwiaciarnia Różana", fontWeight = FontWeight.Black,fontSize = 17.sp,
-                    color = if (night) Color.White else CasualColors.DarkWoodOutline)
+                // Anchor shadows and the cat to the drawn furniture, independent of screen ratio.
+                Box(item(3, at(.13f,.61f,.72f,.215f)), contentAlignment = Alignment.Center) {
+                    FloorShadow(.8f, .52f)
+                    BoutiqueSprite(roomIcon(active,3), tint=filter)
+                }
+                BoxWithConstraints(item(0,at(.01f,.465f,.41f,.245f)),contentAlignment=Alignment.Center) {
+                    val side = minOf(maxWidth,maxHeight)
+                    Box(Modifier.size(side)) {
+                        FloorShadow(.94f,.18f)
+                        val chair = roomIcon(active,0)
+                        BoutiqueSprite(chair, tint=filter)
+                        if ("decor_cat" in active) {
+                            val seatY = when (chair) {
+                                38 -> .285f
+                                39 -> .246f
+                                else -> .275f
+                            }
+                            BoutiqueSprite(22, Modifier.offset(side * .22f, side * seatY)
+                                .size(side * .56f).clickable { vm.onDecorationTapped("decor_cat") }
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(.5f,.85f)
+                                    scaleY = .85f + (pulse.value - .82f)*.09f
+                                },filter)
+                        }
+                    }
+                }
+                Canvas(at(.29f,.14f,.42f,.26f)) {
+                    drawCircle(Brush.radialGradient(listOf(Color(0x99FFDA78),Color.Transparent)),
+                        alpha = pulse.value * if(night) 1f else .38f)
+                }
+                BoutiqueSprite(roomIcon(active,1), item(1,at(.36f,.15f,.28f,.16f)),filter)
+                BoutiqueSprite(roomIcon(active,2), item(2,at(.04f,.16f,.25f,.14f)),filter)
+                fun extra(id: String, modifier: Modifier) = modifier.clickable { vm.onDecorationTapped(id) }
+                if ("decor_gramophone" in active) BoutiqueSprite(20, extra("decor_gramophone",at(.4f,.42f,.21f,.135f)),filter)
+                if ("decor_bunting" in active) BoutiqueSprite(23, at(.64f,.125f,.33f,.14f))
+                if ("decor_lights" in active) BoutiqueSprite(24, at(.33f,.16f,.34f,.09f).graphicsLayer { alpha = pulse.value })
+                if ("decor_flowers" in active) BoutiqueSprite(21, extra("decor_flowers",at(.695f,.565f,.29f,.13f)),filter)
+                CarvedSign(at(.11f,.094f,.78f,.078f))
+                Box(at(.11f,.094f,.78f,.078f),contentAlignment = Alignment.Center) {
+                    Text("Kwiaciarnia Różana", fontWeight = FontWeight.Black,fontSize = 17.sp,
+                        color = if (night) Color.White else CasualColors.DarkWoodOutline)
+                }
             }
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -133,16 +142,16 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                    FlowerRoom.labels.forEachIndexed { index, label ->
+                    labels.forEachIndexed { index, label ->
                         Text(label, Modifier.clip(RoundedCornerShape(12.dp))
                             .background(if(slot==index) CasualColors.GoldLight else Color.Transparent)
-                            .clickable { slot=index }.padding(horizontal=10.dp,vertical=6.dp),
+                            .clickable { slot=index }.padding(horizontal=6.dp,vertical=6.dp),
                             color=if(slot==index) CasualColors.DarkWoodOutline else Color.White,
                             fontSize=13.sp,fontWeight=FontWeight.Bold)
                     }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    FlowerRoom.slots[slot].forEachIndexed { index, option ->
+                    catalog.slots[slot].forEachIndexed { index, option ->
                         val owned = option.cost == 0 || option.id in profile.ownedDecorations
                         val selected = chosen == option
                         val label = when {
@@ -156,7 +165,8 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
                             .border(2.dp,if(selected) CasualColors.GreenBottom else CasualColors.GoldMain,RoundedCornerShape(14.dp))
                             .clickable(enabled = !selected && canUse) { vm.onBuyOrToggleDecoration(option.id) }
                             .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                            BoutiqueSprite(furniture[slot][index], Modifier.size(58.dp))
+                            if (market) MarketSprite(slot*3+index,Modifier.size(58.dp),fixture=true)
+                            else BoutiqueSprite(furniture[slot][index], Modifier.size(58.dp))
                             Text(option.name,fontSize=11.sp,fontWeight=FontWeight.Bold,color=CasualColors.DarkWoodOutline)
                             Text(label,fontSize=12.sp,fontWeight=FontWeight.Black,color=if(canUse) Color(0xFF285D25) else Color(0xFF9B4031))
                         }
@@ -184,4 +194,37 @@ private fun FloorShadow(y: Float, depth: Float) {
                 anchor,size.width * .55f),size.width * .55f,anchor)
         }
     }
+}
+
+@Composable
+private fun BoxWithConstraintsScope.MarketScene(active: Set<String>, edit: (Int) -> Unit, tap: (String) -> Unit) {
+    MarketSquare()
+    fun at(x: Float,y: Float,w: Float,h: Float) = Modifier.offset(maxWidth*x,maxHeight*y).size(maxWidth*w,maxHeight*h)
+    @Composable fun fixture(slot: Int, modifier: Modifier) {
+        MarketSprite(slot*3+MarketRoom.index(active,slot),modifier
+            .semantics { contentDescription = "Zmień: " + MarketRoom.labels[slot] }
+            .clickable { edit(slot) },fixture=true)
+    }
+    fixture(1,at(-.09f,.18f,.61f,.32f))
+    fixture(3,at(.48f,.073f,.52f,.22f))
+    Box(at(.03f,.14f,.46f,.08f),contentAlignment=Alignment.Center) {
+        CarvedSign(Modifier.matchParentSize())
+        MarketSprite(3,Modifier.align(Alignment.CenterStart).size(23.dp))
+        Text("Warzywniak",fontWeight=FontWeight.Black,fontSize=16.sp,color=CasualColors.CreamLight)
+        MarketSprite(1,Modifier.align(Alignment.CenterEnd).size(23.dp))
+    }
+    Box(at(.44f,.56f,.55f,.42f)) {
+        FloorShadow(.91f,.17f)
+        fixture(0,Modifier.fillMaxSize())
+    }
+    Box(at(.005f,.72f,.35f,.28f)) {
+        FloorShadow(.87f,.21f)
+        fixture(2,Modifier.fillMaxSize())
+    }
+    fun extra(id: String, m: Modifier) = m.clickable { tap(id) }
+    if ("decor_cat" in active) MarketSprite(14,extra("decor_cat",at(.32f,.82f,.21f,.17f)))
+    if ("decor_bunting" in active) BoutiqueSprite(23,extra("decor_bunting",at(.04f,.32f,.38f,.12f)))
+    if ("decor_lights" in active) BoutiqueSprite(24,extra("decor_lights",at(.63f,.24f,.36f,.15f)))
+    if ("decor_flowers" in active) BoutiqueSprite(21,extra("decor_flowers",at(.78f,.48f,.22f,.13f)))
+    if ("decor_gramophone" in active) BoutiqueSprite(20,extra("decor_gramophone",at(.18f,.54f,.22f,.16f)))
 }

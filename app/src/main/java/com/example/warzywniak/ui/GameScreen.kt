@@ -57,6 +57,11 @@ import com.example.warzywniak.ui.artwork.BoutiqueSprite
 import com.example.warzywniak.ui.artwork.LocalNight
 import com.example.warzywniak.ui.artwork.LocalRoom
 import com.example.warzywniak.ui.artwork.CarvedSign
+import com.example.warzywniak.ui.artwork.MarketArt
+import com.example.warzywniak.ui.artwork.MarketSprite
+import com.example.warzywniak.ui.artwork.LocalMarket
+import com.example.warzywniak.data.MarketRoom
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -154,7 +159,13 @@ fun GameScreen(viewModel: GameViewModel) {
 
 @Composable
 internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
+    MarketArt(state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID) { ThemedGame(viewModel,state) }
+}
+
+@Composable
+private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
     val theme = state.activeTheme
+    val hasRoom = LocalMarket.current || theme.id == ThemeCatalog.KWIACIARNIA_ID
     var room by rememberSaveable(theme.id) { mutableStateOf(false) }
     var replay by remember { mutableStateOf<Int?>(null) }
     replay?.let { index ->
@@ -177,7 +188,7 @@ internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (room && theme.id == ThemeCatalog.KWIACIARNIA_ID) {
+        if (room && hasRoom) {
             FlowerRoomScreen(state, viewModel) { room = false }
         } else {
         ThemeSceneBackground(
@@ -447,7 +458,7 @@ internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
                 onOpenBackpack = viewModel::openBackpackDialog,
                 onStoreSelected = viewModel::onStoreSelectedInBackpack,
                 onOpenShop = { tab ->
-                    if (tab == 2 && theme.id == ThemeCatalog.KWIACIARNIA_ID) room = true
+                    if (tab == 2 && hasRoom) room = true
                     else viewModel.openShopDialog(tab)
                 },
                 onOpenWheel = viewModel::openWheelDialog
@@ -477,7 +488,7 @@ internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
                 onBuyX3Pack = viewModel::onBuyX3Pack,
                 onBuySupply = viewModel::onBuySupply,
                 onBuyUpgrade = viewModel::onBuyUpgrade,
-                onOpenInterior = if (theme.id == ThemeCatalog.KWIACIARNIA_ID && !room) ({
+                onOpenInterior = if (hasRoom && !room) ({
                     viewModel.closeShopDialog()
                     room = true
                 }) else null,
@@ -894,7 +905,7 @@ private fun TopHeaderBar(
                     contentDescription = "${theme.name}, Etap ${board.stageIndex + 1} z ${GameEngine.TOTAL_STAGES}: ${state.chapterName}"
                 }
         ) {
-            CarvedSign(Modifier.matchParentSize(), floral = false)
+            CarvedSign(Modifier.matchParentSize(), floral = LocalMarket.current)
             val active = state.cozyProfile.activeDecorations
             val emblem = when {
                 "decor_cat" in active -> 22
@@ -902,7 +913,8 @@ private fun TopHeaderBar(
                 theme.id == ThemeCatalog.KWIACIARNIA_ID -> roomIcon(active,2)
                 else -> 37
             }
-            BoutiqueSprite(emblem, Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(40.dp))
+            val badge = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(40.dp)
+            if (LocalMarket.current) MarketSprite(13,badge) else BoutiqueSprite(emblem,badge)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1118,9 +1130,18 @@ internal fun OrderCard(
         light -> listOf(Color(0xFFFFF8E3), Color(0xFFFFE6B7), Color(0xFFFFD798))
         else -> listOf(Color(0xFF26587A), Color(0xFF113754), Color(0xFF112B46))
     }
-    val shape = RoundedCornerShape(16.dp)
+    val market = LocalMarket.current
+    val shape = RoundedCornerShape(if (market) 6.dp else 16.dp)
+    val clipColor = if (boardState.orders.firstOrNull() == order) Color(0xFFCE4529) else Color(0xFF368AC3)
+    val pinned = if (!market) Modifier else Modifier.padding(top=6.dp).drawWithContent {
+        drawLine(Color(0xFF693C22),Offset(-4.dp.toPx(),-3.dp.toPx()),Offset(size.width+4.dp.toPx(),-3.dp.toPx()),2.dp.toPx())
+        drawContent()
+        val pin = Offset(size.width*.72f,-7.dp.toPx())
+        drawRoundRect(clipColor,pin,Size(9.dp.toPx(),14.dp.toPx()),androidx.compose.ui.geometry.CornerRadius(3f))
+        drawCircle(Color(0xFFFFDB93),1.6.dp.toPx(),pin+Offset(4.5.dp.toPx(),5.dp.toPx()))
+    }
     Column(
-        modifier = modifier.heightIn(min = 105.dp)
+        modifier = modifier.then(pinned).heightIn(min = 105.dp)
             .shadow(4.dp, shape).clip(shape).background(Brush.verticalGradient(paper))
             .border(if (ready) 2.dp else 1.dp, edge, shape).padding(5.dp),
         verticalArrangement = Arrangement.SpaceEvenly
@@ -1848,7 +1869,8 @@ private fun GeneratorFooter(
                             .fillMaxSize()
                             .padding(1.dp)
                     ) {
-                        BoutiqueSprite(roomIcon(LocalRoom.current, 0))
+                        if (LocalMarket.current) MarketSprite(MarketRoom.index(LocalRoom.current,0),fixture=true)
+                        else BoutiqueSprite(roomIcon(LocalRoom.current, 0))
                     }
                 }
             }

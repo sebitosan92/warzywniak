@@ -192,6 +192,7 @@ data class AppSettings(
     val vibrationEnabled: Boolean = true,
     val zen: Boolean = false,
     val hints: Boolean = true,
+    val lighting: String = "auto",
     val musicVolume: Int = 0
 )
 

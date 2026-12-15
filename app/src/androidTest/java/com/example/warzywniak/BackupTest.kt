@@ -23,8 +23,14 @@ class BackupTest {
             val board = GameEngine.replayBoard(world, index * 12)
             repository.saveBoardState(board.copy(coins = 782, mergeCounts = mapOf(2 to 7)))
         }
-        val profile = CozyProfileState(customLoveNotes = listOf("Róże ❤️"))
+        val active = setOf("flower_seat_0", "flower_light_1", "flower_basket_2", "flower_rug_1","decor_cat")
+        val profile = CozyProfileState(activeDecorations = active, ownedDecorations = active, customLoveNotes = listOf("Róże ❤️"))
         repository.saveCozyProfile(profile)
+        for (mode in listOf("day", "night", "auto")) {
+            repository.saveSettings(repository.loadSettings().copy(lighting = mode))
+            assertEquals(mode,repository.loadSettings().lighting)
+            assertEquals(active,repository.loadCozyProfile().activeDecorations)
+        }
         val raw = repository.exportGame()
         repository.saveCozyProfile(CozyProfileState())
         repository.resetBoardState(theme)

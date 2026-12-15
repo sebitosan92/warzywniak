@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.example.warzywniak.domain.*
 import com.example.warzywniak.model.BoardSaveState
 import com.example.warzywniak.viewmodel.GameUiState
-import com.example.warzywniak.ui.components.MergeBoard
+import com.example.warzywniak.ui.components.*
 import com.example.warzywniak.ui.artwork.ThemeSceneBackground
 
 @Composable
@@ -40,7 +40,7 @@ internal fun ReplayScreen(
             isGreenhouseStage = state.isGreenhouseStage, onDecorationTap = {})
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(shape = MaterialTheme.shapes.large, color = Color(0xFFFFF7E5)) {
+            Surface(shape = MaterialTheme.shapes.large, color = if (com.example.warzywniak.ui.artwork.LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF0D0)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("Powtórka • Etap ${index + 1}   " + "★".repeat(state.projectedStars),
                         style = MaterialTheme.typography.titleLarge)
@@ -49,7 +49,7 @@ internal fun ReplayScreen(
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row(Modifier.fillMaxWidth().height(116.dp).padding(vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().height(130.dp).padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 board.orders.forEachIndexed { slot, order ->
                     OrderCard(theme = theme, boardState = board, order = order,
@@ -93,7 +93,7 @@ internal fun ReplayScreen(
                     )
 
             }
-            Surface(shape = MaterialTheme.shapes.large, color = Color(0xFFFFF7E5)) {
+            Surface(shape = MaterialTheme.shapes.large, color = if (com.example.warzywniak.ui.artwork.LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF0D0)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = exit) { Text("Wróć") }
@@ -111,10 +111,13 @@ internal fun ReplayScreen(
         }
         if (state.canClaimStageReward) {
             LaunchedEffect(Unit) { finish(board) }
-            AlertDialog(onDismissRequest = exit,
-                title = { Text("Powtórka ukończona!") },
-                text = { Text("Wynik " + "★".repeat(state.projectedStars) + ". Zachowujesz lepszy rezultat.") },
-                confirmButton = { TextButton(onClick = exit) { Text("Wróć do mapy") } })
+            CasualDialogShell("Powtórka ukończona!", onDismiss = exit) {
+                Text("Wynik " + "★".repeat(state.projectedStars) + ". Zachowujesz lepszy rezultat.")
+                GlossyPillButton(onClick = exit, topColor = CasualColors.GreenTop,
+                    bottomColor = CasualColors.GreenBottom,modifier=Modifier.fillMaxWidth()) {
+                    CasualShadowText("Wróć do mapy")
+                }
+            }
         }
     }
 }

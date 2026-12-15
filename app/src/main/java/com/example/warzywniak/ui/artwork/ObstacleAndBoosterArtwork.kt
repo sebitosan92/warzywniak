@@ -48,6 +48,11 @@ fun BoosterIconIllustration(
     boosterKey: String,
     modifier: Modifier = Modifier
 ) {
+    when (boosterKey) {
+        "SHOVEL" -> return BoutiqueSprite(15, modifier)
+        "WATERING_CAN" -> return BoutiqueSprite(16, modifier)
+        "FERTILIZER" -> return BoutiqueSprite(17, modifier)
+    }
     Canvas(modifier = modifier.fillMaxSize()) {
         when (boosterKey) {
             "SHOVEL" -> drawShovelBooster()
@@ -60,338 +65,17 @@ fun BoosterIconIllustration(
 
 @Composable
 fun GemIllustration(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val sw = artStrokeWidth()
-
-        // Miękki cień
-        drawOval(
-            color = Color(0x282A1438),
-            topLeft = Offset(w * 0.22f, h * 0.80f),
-            size = Size(w * 0.56f, h * 0.12f)
-        )
-
-        // Subtelna fioletowo-błękitna poświata
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x5580DEEA), Color(0x229575CD), Color.Transparent),
-                center = Offset(w * 0.50f, h * 0.48f),
-                radius = w * 0.48f
-            ),
-            radius = w * 0.48f,
-            center = Offset(w * 0.50f, h * 0.48f)
-        )
-
-        val topLeft = Offset(w * 0.25f, h * 0.17f)
-        val topRight = Offset(w * 0.75f, h * 0.17f)
-        val midLeft = Offset(w * 0.10f, h * 0.40f)
-        val midRight = Offset(w * 0.90f, h * 0.40f)
-        val innerLeft = Offset(w * 0.34f, h * 0.40f)
-        val innerRight = Offset(w * 0.66f, h * 0.40f)
-        val bottomTip = Offset(w * 0.50f, h * 0.85f)
-
-        // Główna tabela górna (lód + błękit)
-        val crownTable = Path().apply {
-            moveTo(topLeft.x, topLeft.y)
-            lineTo(topRight.x, topRight.y)
-            lineTo(innerRight.x, innerRight.y)
-            lineTo(innerLeft.x, innerLeft.y)
-            close()
-        }
-        drawPath(
-            crownTable,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFF0FDFF), Color(0xFF9BE7FF), Color(0xFFB39DDB)),
-                start = topLeft,
-                end = innerRight
-            )
-        )
-
-        // Lewa fasetka korony
-        val leftCrown = Path().apply {
-            moveTo(topLeft.x, topLeft.y)
-            lineTo(innerLeft.x, innerLeft.y)
-            lineTo(midLeft.x, midLeft.y)
-            close()
-        }
-        drawPath(
-            leftCrown,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF81D4FA), Color(0xFF29B6F6)),
-                start = topLeft,
-                end = midLeft
-            )
-        )
-
-        // Prawa fasetka korony (fioletowo-błękitna)
-        val rightCrown = Path().apply {
-            moveTo(topRight.x, topRight.y)
-            lineTo(midRight.x, midRight.y)
-            lineTo(innerRight.x, innerRight.y)
-            close()
-        }
-        drawPath(
-            rightCrown,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFB388FF), Color(0xFF5C6BC0)),
-                start = topRight,
-                end = midRight
-            )
-        )
-
-        // Dolny lewy klin pawilonu
-        val leftPavilion = Path().apply {
-            moveTo(midLeft.x, midLeft.y)
-            lineTo(innerLeft.x, innerLeft.y)
-            lineTo(bottomTip.x, bottomTip.y)
-            close()
-        }
-        drawPath(
-            leftPavilion,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF4FC3F7), Color(0xFF0288D1)),
-                start = midLeft,
-                end = bottomTip
-            )
-        )
-
-        // Środkowy klin pawilonu
-        val centerPavilion = Path().apply {
-            moveTo(innerLeft.x, innerLeft.y)
-            lineTo(innerRight.x, innerRight.y)
-            lineTo(bottomTip.x, bottomTip.y)
-            close()
-        }
-        drawPath(
-            centerPavilion,
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF4DD0E1), Color(0xFF3949AB), Color(0xFF5E35B1))
-            )
-        )
-
-        // Prawy klin pawilonu
-        val rightPavilion = Path().apply {
-            moveTo(innerRight.x, innerRight.y)
-            lineTo(midRight.x, midRight.y)
-            lineTo(bottomTip.x, bottomTip.y)
-            close()
-        }
-        drawPath(
-            rightPavilion,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF7E57C2), Color(0xFF311B92)),
-                start = innerRight,
-                end = bottomTip
-            )
-        )
-
-        // Wewnętrzne krawędzie fasetek (jasne krawędzie załamania światła)
-        drawLine(Color(0xAAFFFFFF), midLeft, midRight, sw * 0.55f)
-        drawLine(Color(0x88E0F7FA), topLeft, innerLeft, sw * 0.5f)
-        drawLine(Color(0x77E0F7FA), topRight, innerRight, sw * 0.5f)
-        drawLine(Color(0x88B3E5FC), innerLeft, bottomTip, sw * 0.5f)
-        drawLine(Color(0x66D1C4E9), innerRight, bottomTip, sw * 0.5f)
-
-        // Zewnętrzny obrys diamentu
-        val outerOutline = Path().apply {
-            moveTo(topLeft.x, topLeft.y)
-            lineTo(topRight.x, topRight.y)
-            lineTo(midRight.x, midRight.y)
-            lineTo(bottomTip.x, bottomTip.y)
-            lineTo(midLeft.x, midLeft.y)
-            close()
-        }
-        drawPath(outerOutline, color = GlossyOutline, style = Stroke(sw, join = StrokeJoin.Round))
-
-        // Błysk specular na koronie i ostra biała gwiazdka
-        drawLine(
-            color = GlossySpecular,
-            start = Offset(w * 0.34f, h * 0.24f),
-            end = Offset(w * 0.56f, h * 0.24f),
-            strokeWidth = sw * 0.7f,
-            cap = StrokeCap.Round
-        )
-        drawSparkleGlint(Offset(w * 0.27f, h * 0.23f), w * 0.095f, w * 0.025f, Color.White)
-    }
+    BoutiqueSprite(13, modifier)
 }
 
 @Composable
 fun EnergyBoltIllustration(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val sw = artStrokeWidth()
-
-        // Ciepła złocista poświata
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x66FFD54F), Color(0x22FF8F00), Color.Transparent),
-                center = Offset(w * 0.50f, h * 0.50f),
-                radius = w * 0.46f
-            ),
-            radius = w * 0.46f,
-            center = Offset(w * 0.50f, h * 0.50f)
-        )
-
-        val bolt = Path().apply {
-            moveTo(w * 0.58f, h * 0.10f)
-            lineTo(w * 0.24f, h * 0.53f)
-            lineTo(w * 0.48f, h * 0.53f)
-            lineTo(w * 0.38f, h * 0.90f)
-            lineTo(w * 0.77f, h * 0.45f)
-            lineTo(w * 0.52f, h * 0.45f)
-            close()
-        }
-
-        drawPath(
-            bolt,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFFDE7), Color(0xFFFFD54F), Color(0xFFFF9800), Color(0xFFE65100)),
-                start = Offset(w * 0.34f, h * 0.12f),
-                end = Offset(w * 0.65f, h * 0.88f)
-            )
-        )
-
-        // Wewnętrzny błysk wzdłuż lewej krawędzi pioruna
-        drawLine(
-            color = Color(0xDDFFFFFF),
-            start = Offset(w * 0.53f, h * 0.18f),
-            end = Offset(w * 0.32f, h * 0.47f),
-            strokeWidth = sw * 0.85f,
-            cap = StrokeCap.Round
-        )
-        drawCircle(color = GlossySpecular, radius = w * 0.024f, center = Offset(w * 0.45f, h * 0.71f))
-        drawPath(bolt, color = GlossyOutline, style = Stroke(sw, join = StrokeJoin.Round))
-    }
+    BoutiqueSprite(18, modifier)
 }
 
 @Composable
 fun FortuneWheelIconIllustration(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val sw = artStrokeWidth()
-
-        val center = Offset(w * 0.50f, h * 0.54f)
-        val outerR = w * 0.39f
-        val innerR = outerR * 0.82f
-
-        // Cień pod kołem
-        drawOval(
-            color = Color(0x2E3B1D0A),
-            topLeft = Offset(w * 0.18f, h * 0.84f),
-            size = Size(w * 0.64f, h * 0.11f)
-        )
-
-        // 8 kolorowych segmentów koła fortuny
-        val segmentColors = listOf(
-            Color(0xFFFF5252),
-            Color(0xFFFFB300),
-            Color(0xFF66BB6A),
-            Color(0xFF29B6F6),
-            Color(0xFFAB47BC),
-            Color(0xFFFF7043),
-            Color(0xFF26C6DA),
-            Color(0xFFEC407A)
-        )
-        val arcTopLeft = Offset(center.x - innerR, center.y - innerR)
-        val arcSize = Size(innerR * 2f, innerR * 2f)
-
-        for (i in 0 until 8) {
-            val startDeg = -90f + i * 45f
-            drawArc(
-                color = segmentColors[i],
-                startAngle = startDeg,
-                sweepAngle = 45f,
-                useCenter = true,
-                topLeft = arcTopLeft,
-                size = arcSize
-            )
-        }
-
-        // Linie podziału segmentów
-        for (i in 0 until 8) {
-            val rad = ((-90f + i * 45f) * PI / 180.0).toFloat()
-            drawLine(
-                color = GlossyOutline,
-                start = center,
-                end = Offset(center.x + cos(rad) * innerR, center.y + sin(rad) * innerR),
-                strokeWidth = sw * 0.55f
-            )
-        }
-
-        // Połyskliwy szklany łuk u góry tarczy
-        drawArc(
-            color = Color(0x44FFFFFF),
-            startAngle = 200f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = Offset(center.x - innerR * 0.72f, center.y - innerR * 0.72f),
-            size = Size(innerR * 1.44f, innerR * 1.44f),
-            style = Stroke(sw * 1.4f, cap = StrokeCap.Round)
-        )
-
-        // Złota obręcz koła
-        val rimWidth = outerR - innerR
-        drawCircle(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFB45309)),
-                start = Offset(center.x - outerR, center.y - outerR),
-                end = Offset(center.x + outerR, center.y + outerR)
-            ),
-            radius = (outerR + innerR) * 0.5f,
-            center = center,
-            style = Stroke(width = rimWidth)
-        )
-        drawCircle(GlossyOutline, radius = outerR, center = center, style = Stroke(sw * 0.9f))
-        drawCircle(GlossyOutline, radius = innerR, center = center, style = Stroke(sw * 0.7f))
-
-        // Białe lampki/kropki na złotej obręczy
-        val dotOrbit = (outerR + innerR) * 0.5f
-        for (i in 0 until 8) {
-            val rad = ((i * 45f + 22.5f) * PI / 180.0).toFloat()
-            drawCircle(
-                color = Color(0xFFFFFDE7),
-                radius = rimWidth * 0.28f,
-                center = Offset(center.x + cos(rad) * dotOrbit, center.y + sin(rad) * dotOrbit)
-            )
-        }
-
-        // Środkowa piasta z gwiazdką
-        val hubR = w * 0.13f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFF9C4), Color(0xFFFFCA28), Color(0xFFD97706)),
-                center = Offset(center.x - hubR * 0.25f, center.y - hubR * 0.25f),
-                radius = hubR * 1.3f
-            ),
-            radius = hubR,
-            center = center
-        )
-        drawCircle(GlossyOutline, radius = hubR, center = center, style = Stroke(sw * 0.8f))
-        drawFivePointStar(
-            center = center,
-            outerRadius = hubR * 0.65f,
-            innerRadius = hubR * 0.28f,
-            fillColor = Color.White,
-            strokeColor = GlossyOutline,
-            strokeWidth = sw * 0.35f
-        )
-
-        // Czerwono-złoty wskaźnik u góry na godzinie 12
-        val pointer = Path().apply {
-            moveTo(w * 0.42f, h * 0.08f)
-            lineTo(w * 0.58f, h * 0.08f)
-            lineTo(w * 0.50f, h * 0.22f)
-            close()
-        }
-        drawPath(
-            pointer,
-            brush = Brush.verticalGradient(listOf(Color(0xFFFF8A80), Color(0xFFE53935), Color(0xFFB71C1C)))
-        )
-        drawPath(pointer, color = GlossyOutline, style = Stroke(sw * 0.8f, join = StrokeJoin.Round))
-    }
+    BoutiqueSprite(4, modifier)
 }
 
 @Composable
@@ -399,6 +83,7 @@ fun ChestIconIllustration(
     isOpenReady: Boolean,
     modifier: Modifier = Modifier
 ) {
+    if (!isOpenReady) return BoutiqueSprite(14, modifier)
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height

@@ -1,0 +1,187 @@
+package com.example.warzywniak.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.warzywniak.data.FlowerRoom
+import com.example.warzywniak.ui.artwork.*
+import com.example.warzywniak.ui.components.*
+import com.example.warzywniak.viewmodel.GameUiState
+import com.example.warzywniak.viewmodel.GameViewModel
+
+private val furniture = listOf(listOf(3,38,39),listOf(40,41,42),listOf(43,44,48),listOf(45,46,47))
+
+fun roomIcon(active: Set<String>, slot: Int): Int =
+    furniture[slot][FlowerRoom.slots[slot].indexOf(FlowerRoom.selected(active, slot))]
+
+@Composable
+fun LightingPicker(state: String, onChange: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("auto" to "Auto", "day" to "Dzień", "night" to "Noc").forEach { (key,title) ->
+            val selected = state == key
+            GlossyPillButton(onClick = { onChange(key) },
+                topColor = if (selected) CasualColors.GreenTop else CasualColors.WoodMedium,
+                bottomColor = if (selected) CasualColors.GreenBottom else CasualColors.WoodDeep,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
+                CasualShadowText(title, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () -> Unit) {
+    BackHandler { exit() }
+    var slot by rememberSaveable { mutableIntStateOf(0) }
+    val active = state.cozyProfile.activeDecorations
+    val night = LocalNight.current
+    val chosen = FlowerRoom.selected(active,slot)
+    val profile = state.cozyProfile
+    Column(Modifier.fillMaxSize().background(Color(0xFF173344)),horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.widthIn(max = 580.dp).fillMaxWidth().weight(1f).clipToBounds()) {
+            ShopInterior(Modifier.wrapContentHeight(Alignment.Top,unbounded = true).height(maxHeight * 1.24f))
+            fun at(x: Float,y: Float,width: Float,height: Float) = Modifier
+                .offset(maxWidth*x,maxHeight*y*1.24f).size(maxWidth*width,maxHeight*height*1.24f)
+            val filter = if (night) ColorFilter.colorMatrix(ColorMatrix().apply {
+                setToScale(.88f,.88f,.98f,1f)
+            }) else null
+            fun item(slotId: Int, modifier: Modifier): Modifier = modifier
+                .semantics { contentDescription = "Zmień " + listOf("fotel","lampę","kwiaty","dywan")[slotId] }
+                .clickable { slot = slotId }
+            val pulse = rememberInfiniteTransition(label="Światło").animateFloat(
+                initialValue=.82f,targetValue=1f,
+                animationSpec=infiniteRepeatable(tween(2250),RepeatMode.Reverse),label="Lampa")
+            Canvas(Modifier.fillMaxSize()) {
+                for (x in listOf(.165f,.50f)) {
+                    val start = Offset(size.width*x,size.height*.17f)
+                    val end = Offset(start.x,size.height*.248f)
+                    drawLine(Color(0xFF76421E), start,end,3.dp.toPx())
+                    drawLine(Color(0xFFFFDA85),start,end,1.dp.toPx())
+                }
+            }
+            // Anchor shadows and the cat to the drawn furniture, independent of screen ratio.
+            Box(item(3, at(.13f,.61f,.72f,.215f)), contentAlignment = Alignment.Center) {
+                FloorShadow(.8f, .52f)
+                BoutiqueSprite(roomIcon(active,3), tint=filter)
+            }
+            BoxWithConstraints(item(0,at(.01f,.465f,.41f,.245f)),contentAlignment=Alignment.Center) {
+                val side = minOf(maxWidth,maxHeight)
+                Box(Modifier.size(side)) {
+                    FloorShadow(.94f,.18f)
+                    val chair = roomIcon(active,0)
+                    BoutiqueSprite(chair, tint=filter)
+                    if ("decor_cat" in active) {
+                        val seatY = when (chair) {
+                            38 -> .285f
+                            39 -> .246f
+                            else -> .275f
+                        }
+                        BoutiqueSprite(22, Modifier.offset(side * .22f, side * seatY)
+                            .size(side * .56f).clickable { vm.onDecorationTapped("decor_cat") }
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(.5f,.85f)
+                                scaleY = .85f + (pulse.value - .82f)*.09f
+                            },filter)
+                    }
+                }
+            }
+            Canvas(at(.29f,.14f,.42f,.26f)) {
+                drawCircle(Brush.radialGradient(listOf(Color(0x99FFDA78),Color.Transparent)),
+                    alpha = pulse.value * if(night) 1f else .38f)
+            }
+            BoutiqueSprite(roomIcon(active,1), item(1,at(.36f,.15f,.28f,.16f)),filter)
+            BoutiqueSprite(roomIcon(active,2), item(2,at(.04f,.16f,.25f,.14f)),filter)
+            fun extra(id: String, modifier: Modifier) = modifier.clickable { vm.onDecorationTapped(id) }
+            if ("decor_gramophone" in active) BoutiqueSprite(20, extra("decor_gramophone",at(.4f,.42f,.21f,.135f)),filter)
+            if ("decor_bunting" in active) BoutiqueSprite(23, at(.64f,.125f,.33f,.14f))
+            if ("decor_lights" in active) BoutiqueSprite(24, at(.33f,.16f,.34f,.09f).graphicsLayer { alpha = pulse.value })
+            if ("decor_flowers" in active) BoutiqueSprite(21, extra("decor_flowers",at(.695f,.565f,.29f,.13f)),filter)
+            CarvedSign(at(.11f,.094f,.78f,.078f))
+            Box(at(.11f,.094f,.78f,.078f),contentAlignment = Alignment.Center) {
+                Text("Kwiaciarnia Różana", fontWeight = FontWeight.Black,fontSize = 17.sp,
+                    color = if (night) Color.White else CasualColors.DarkWoodOutline)
+            }
+            Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                WoodGoldPanel(Modifier.height(36.dp)) {
+                    Row(Modifier.padding(horizontal = 9.dp).align(Alignment.Center),verticalAlignment=Alignment.CenterVertically) {
+                        BoutiqueSprite(12, Modifier.size(22.dp))
+                        CasualShadowText(" ${state.boardState.coins}")
+                    }
+                }
+                LightingPicker(state.settings.lighting) { vm.updatePreferences(state.settings.copy(lighting = it)) }
+            }
+        }
+        WoodGoldPanel(Modifier.navigationBarsPadding().widthIn(max=530.dp)
+            .fillMaxWidth().heightIn(max=252.dp), cornerRadius = 22.dp) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                    FlowerRoom.labels.forEachIndexed { index, label ->
+                        Text(label, Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(if(slot==index) CasualColors.GoldLight else Color.Transparent)
+                            .clickable { slot=index }.padding(horizontal=10.dp,vertical=6.dp),
+                            color=if(slot==index) CasualColors.DarkWoodOutline else Color.White,
+                            fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    FlowerRoom.slots[slot].forEachIndexed { index, option ->
+                        val owned = option.cost == 0 || option.id in profile.ownedDecorations
+                        val selected = chosen == option
+                        val label = when {
+                            selected -> "✓ Wybrano"
+                            owned -> "Ustaw"
+                            else -> "Kup • ${option.cost}"
+                        }
+                        val canUse = owned || state.boardState.coins >= option.cost
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if(selected) Color(0xFFE0F4C9) else CasualColors.CreamLight)
+                            .border(2.dp,if(selected) CasualColors.GreenBottom else CasualColors.GoldMain,RoundedCornerShape(14.dp))
+                            .clickable(enabled = !selected && canUse) { vm.onBuyOrToggleDecoration(option.id) }
+                            .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            BoutiqueSprite(furniture[slot][index], Modifier.size(58.dp))
+                            Text(option.name,fontSize=11.sp,fontWeight=FontWeight.Bold,color=CasualColors.DarkWoodOutline)
+                            Text(label,fontSize=12.sp,fontWeight=FontWeight.Black,color=if(canUse) Color(0xFF285D25) else Color(0xFF9B4031))
+                        }
+                    }
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    GlossyPillButton(onClick={ vm.openShopDialog(2) },topColor=CasualColors.AmberTop,bottomColor=CasualColors.AmberBottom) {
+                        CasualShadowText("Dodatki",fontSize=13.sp)
+                    }
+                    GlossyPillButton(onClick=exit,topColor=CasualColors.GreenTop,bottomColor=CasualColors.GreenBottom) {
+                        CasualShadowText("Wróć do gry",fontSize=13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloorShadow(y: Float, depth: Float) {
+    Canvas(Modifier.fillMaxSize()) {
+        val anchor = Offset(center.x, size.height * y)
+        scale(1f, depth, anchor) {
+            drawCircle(Brush.radialGradient(listOf(Color(0xA13D160A),Color.Transparent),
+                anchor,size.width * .55f),size.width * .55f,anchor)
+        }
+    }
+}

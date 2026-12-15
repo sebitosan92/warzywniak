@@ -52,6 +52,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.warzywniak.ui.artwork.BoutiqueSprite
+import com.example.warzywniak.ui.artwork.LocalNight
+import com.example.warzywniak.ui.artwork.LocalRoom
+import com.example.warzywniak.ui.artwork.CarvedSign
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -130,8 +135,27 @@ import kotlin.math.roundToInt
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val lighting = state.settings.lighting
+    val night by produceState(false, lighting) {
+        while (true) {
+            value = when (lighting) {
+                "night" -> true
+                "day" -> false
+                else -> java.time.LocalTime.now().hour !in 7..18
+            }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    CompositionLocalProvider(LocalNight provides night, LocalRoom provides state.cozyProfile.activeDecorations) {
+        Music(state.settings.musicVolume, night)
+        com.example.warzywniak.ui.artwork.BoutiqueArt { GameContent(viewModel, state) }
+    }
+}
+
+@Composable
+internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
     val theme = state.activeTheme
-    Music(state.settings.musicVolume)
+    var room by rememberSaveable(theme.id) { mutableStateOf(false) }
     var replay by remember { mutableStateOf<Int?>(null) }
     replay?.let { index ->
         ReplayScreen(state, index, viewModel::finishReplay) { replay = null }
@@ -153,6 +177,9 @@ fun GameScreen(viewModel: GameViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (room && theme.id == ThemeCatalog.KWIACIARNIA_ID) {
+            FlowerRoomScreen(state, viewModel) { room = false }
+        } else {
         ThemeSceneBackground(
             themeId = theme.id,
             activeDecorations = state.cozyProfile.activeDecorations,
@@ -419,9 +446,14 @@ fun GameScreen(viewModel: GameViewModel) {
                 onGeneratorClick = viewModel::onGeneratorClicked,
                 onOpenBackpack = viewModel::openBackpackDialog,
                 onStoreSelected = viewModel::onStoreSelectedInBackpack,
-                onOpenShop = { tab -> viewModel.openShopDialog(tab) },
+                onOpenShop = { tab ->
+                    if (tab == 2 && theme.id == ThemeCatalog.KWIACIARNIA_ID) room = true
+                    else viewModel.openShopDialog(tab)
+                },
                 onOpenWheel = viewModel::openWheelDialog
             )
+        }
+
         }
 
         if (state.showThemePicker) {
@@ -445,6 +477,10 @@ fun GameScreen(viewModel: GameViewModel) {
                 onBuyX3Pack = viewModel::onBuyX3Pack,
                 onBuySupply = viewModel::onBuySupply,
                 onBuyUpgrade = viewModel::onBuyUpgrade,
+                onOpenInterior = if (theme.id == ThemeCatalog.KWIACIARNIA_ID && !room) ({
+                    viewModel.closeShopDialog()
+                    room = true
+                }) else null,
                 onBuyOrToggleDecoration = viewModel::onBuyOrToggleDecoration,
                 onDismiss = viewModel::closeShopDialog
             )
@@ -850,22 +886,27 @@ private fun TopHeaderBar(
         Spacer(modifier = Modifier.height(4.dp))
 
         // Wiersz 2: Wstęga Świata (wybór planszy) + Etap i Rozdział (Mapa 50 Etapów)
-        WoodGoldPanel(
-            cornerRadius = 13.dp,
-            woodTop = CasualColors.WoodMedium,
-            woodBottom = CasualColors.WoodDeep,
-            goldBorder = if (canClaim) CasualColors.GoldLight else CasualColors.GoldMain,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 38.dp)
+                .heightIn(min = 57.dp)
                 .semantics {
                     contentDescription = "${theme.name}, Etap ${board.stageIndex + 1} z ${GameEngine.TOTAL_STAGES}: ${state.chapterName}"
                 }
         ) {
+            CarvedSign(Modifier.matchParentSize(), floral = false)
+            val active = state.cozyProfile.activeDecorations
+            val emblem = when {
+                "decor_cat" in active -> 22
+                "decor_flowers" in active -> 21
+                theme.id == ThemeCatalog.KWIACIARNIA_ID -> roomIcon(active,2)
+                else -> 37
+            }
+            BoutiqueSprite(emblem, Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(40.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .align(Alignment.Center).padding(start = 46.dp, end = 19.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -888,7 +929,7 @@ private fun TopHeaderBar(
                         CasualShadowText(
                             text = theme.name,
                             color = CasualColors.GoldLight,
-                            fontSize = 11.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             modifier = Modifier.weight(1f, fill = false)
@@ -1033,7 +1074,6 @@ internal fun OrderCard(
     onInspectLevel: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = theme.palette
     val customer = CozyCatalog.customerById(order.customerId)
     val reqs = order.allRequirements
 
@@ -1064,311 +1104,97 @@ internal fun OrderCard(
         1f
     }
 
-    val totalRequired = reqs.sumOf { it.requiredCount }.coerceAtLeast(1)
-    val totalOwned = reqs.sumOf { req ->
-        GameEngine.countItemsOfLevel(boardState, req.targetLevel).coerceAtMost(req.requiredCount)
-    }
-    val progressFraction by animateFloatAsState(
-        targetValue = (totalOwned.toFloat() / totalRequired).coerceIn(0f, 1f),
-        animationSpec = tween(250),
-        label = "order_progress"
-    )
-
     val isLove = order.isLoveOrder
-    val cardTop = if (isLove) Color(0xFF832346) else palette.orderCardBg
-    val cardBottom = if (isLove) Color(0xFF4A1026) else CasualColors.WoodDeep
-    val cardBorder = when {
-        isLove -> Color(0xFFFF80AB)
-        order.isFinalOrder || ready -> CasualColors.GoldLight
-        else -> palette.orderCardBorder
+    val light = !LocalNight.current && !isLove
+    val ink = if (light) Color(0xFF51280F) else CasualColors.CreamLight
+    val edge = when {
+        ready -> Color(0xFF90DE59)
+        isLove -> Color(0xFFFF98BC)
+        order.isFinalOrder -> CasualColors.GoldMain
+        else -> if (light) Color(0xFFDDA66D) else Color(0xFF6490A4)
     }
-
-    WoodGoldPanel(
-        cornerRadius = 14.dp,
-        woodTop = cardTop,
-        woodBottom = cardBottom,
-        goldBorder = cardBorder,
-        modifier = modifier.heightIn(min = 72.dp)
+    val paper = when {
+        isLove -> listOf(Color(0xFFA53462), Color(0xFF57122D))
+        light -> listOf(Color(0xFFFFF8E3), Color(0xFFFFE6B7), Color(0xFFFFD798))
+        else -> listOf(Color(0xFF26587A), Color(0xFF113754), Color(0xFF112B46))
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier.heightIn(min = 105.dp)
+            .shadow(4.dp, shape).clip(shape).background(Brush.verticalGradient(paper))
+            .border(if (ready) 2.dp else 1.dp, edge, shape).padding(5.dp),
+        verticalArrangement = Arrangement.SpaceEvenly
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Wiersz górny: Awatar klienta + imię + nagroda (+monety / +diamenty)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(if (isLove) Color(0xFFFFE4EC) else Color(0xFFFFF8E6))
-                        .border(
-                            width = 1.dp,
-                            color = if (isLove) Color(0xFFFF80AB) else CasualColors.GoldMain,
-                            shape = CircleShape
-                        )
-                        .padding(1.5.dp)
-                ) {
-                    CustomerAvatarIllustration(avatarKey = customer.avatarKey)
-                }
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                Text(
-                    text = customer.name,
-                    color = if (isLove) Color(0xFFFFD1DC) else CasualColors.GoldLight,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = LocalTextStyle.current.merge(
-                        TextStyle(
-                            lineHeight = 11.5.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false)
-                        )
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-
-                Spacer(modifier = Modifier.width(3.dp))
-
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            when {
-                                ready -> CasualColors.GreenBottom
-                                isLove -> Color(0xFFAD1457)
-                                else -> Color(0x771C0B03)
-                            }
-                        )
-                        .border(
-                            width = 0.8.dp,
-                            color = when {
-                                ready -> Color(0xFFA7F3D0)
-                                isLove -> Color(0xFFFF80AB)
-                                else -> CasualColors.GoldMain.copy(alpha = 0.6f)
-                            },
-                            shape = RoundedCornerShape(6.dp)
-                        )
-                        .padding(horizontal = 4.dp, vertical = 1.5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Box(modifier = Modifier.size(10.dp)) {
-                        CoinIllustration()
-                    }
-                    Text(
-                        text = "+$coinReward",
-                        color = if (ready) Color(0xFFA7F3D0) else CasualColors.GoldLight,
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        style = LocalTextStyle.current.merge(
-                            TextStyle(
-                                lineHeight = 10.sp,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            )
-                        )
-                    )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CustomerAvatarIllustration(customer.avatarKey, Modifier.size(43.dp))
+            Spacer(Modifier.width(4.dp))
+            Column(Modifier.weight(1f)) {
+                Text(customer.name, color = ink, fontWeight = FontWeight.Black, fontSize = 12.sp,
+                    lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (ready) Color(0xFF2D742D) else Color(0xFF59341D))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BoutiqueSprite(12, Modifier.size(14.dp))
+                    Text(" +$coinReward", color = CasualColors.CreamLight, fontSize = 10.sp,
+                        lineHeight = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
                     if (order.gemReward > 0) {
-                        Spacer(modifier = Modifier.width(1.dp))
-                        Box(modifier = Modifier.size(10.dp)) {
-                            GemIllustration()
-                        }
-                        Text(
-                            text = "+${order.gemReward}",
-                            color = Color(0xFFE0F7FA),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            style = LocalTextStyle.current.merge(
-                                TextStyle(
-                                    lineHeight = 10.sp,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                )
-                            )
-                        )
+                        Spacer(Modifier.width(4.dp))
+                        BoutiqueSprite(13, Modifier.size(13.dp))
+                        Text(" +${order.gemReward}", color = Color.White, fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            // Składniki zamówienia (1 lub 2-3 chipy klikalne do podglądu)
-            if (reqs.size == 1) {
-                val req = reqs.first()
-                val targetItem = theme.itemForLevel(req.targetLevel) ?: theme.items.first()
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            reqs.forEach { req ->
+                val item = theme.itemForLevel(req.targetLevel) ?: theme.items.first()
                 val owned = GameEngine.countItemsOfLevel(boardState, req.targetLevel).coerceAtMost(req.requiredCount)
-                val reqMet = owned >= req.requiredCount
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(palette.tileOpenLight)
-                            .border(
-                                width = 1.4.dp,
-                                color = when {
-                                    reqMet -> CasualColors.GreenTop
-                                    isLove -> Color(0xFFFF80AB)
-                                    else -> CasualColors.GoldMain
-                                },
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onInspectLevel(req.targetLevel) }
-                            .padding(2.5.dp)
-                            .semantics { contentDescription = "Zamówienie ($label): ${targetItem.name}" }
-                    ) {
-                        ItemIllustration(artworkKey = targetItem.artworkKey)
+                val met = owned == req.requiredCount
+                val single = reqs.size == 1
+                val count = "$owned/${req.requiredCount}"
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (met) Color(0x332DAB52) else if (light) Color(0x66FFFFFF) else Color(0x33000000))
+                    .clickable { onInspectLevel(req.targetLevel) }
+                    .semantics { contentDescription = "Zamówienie ($label): ${item.name}, $count" }
+                    .padding(horizontal = if (single) 4.dp else 1.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    ItemIllustration(item.artworkKey, Modifier.size(when (reqs.size) {
+                        1 -> 35.dp
+                        2 -> 30.dp
+                        else -> 23.dp
+                    }))
+                    if (single) {
+                        Text(item.name, Modifier.weight(1f).padding(horizontal = 4.dp),
+                            color = ink, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-
-                    Spacer(modifier = Modifier.width(5.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            CasualShadowText(
-                                text = targetItem.name,
-                                color = Color.White,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            CasualShadowText(
-                                text = "$owned/${req.requiredCount}",
-                                color = if (reqMet) Color(0xFFA7F3D0) else CasualColors.GoldLight,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                        if (!ready && displayQuote.isNotBlank()) {
-                            Text(
-                                text = displayQuote,
-                                color = if (isLove) Color(0xFFFFD1DC) else CasualColors.CreamDark,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = LocalTextStyle.current.merge(
-                                    TextStyle(
-                                        lineHeight = 9.5.sp,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                    )
-                                )
-                            )
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    reqs.forEach { req ->
-                        val item = theme.itemForLevel(req.targetLevel) ?: theme.items.first()
-                        val owned = GameEngine.countItemsOfLevel(boardState, req.targetLevel)
-                            .coerceAtMost(req.requiredCount)
-                        val met = owned >= req.requiredCount
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (met) Color(0x441D7E17) else Color(0x551C0B03))
-                                .border(
-                                    width = 1.dp,
-                                    color = if (met) CasualColors.GreenTop else CasualColors.GoldMain.copy(alpha = 0.65f),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .clickable { onInspectLevel(req.targetLevel) }
-                                .padding(horizontal = 3.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Box(modifier = Modifier.size(20.dp)) {
-                                ItemIllustration(artworkKey = item.artworkKey)
-                            }
-                            Spacer(modifier = Modifier.width(2.dp))
-                            CasualShadowText(
-                                text = "$owned/${req.requiredCount}",
-                                color = if (met) Color(0xFFA7F3D0) else Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
+                    Text(count, color = if (met && light) Color(0xFF205D2D) else ink,
+                        fontSize = if (reqs.size == 3) 9.sp else 11.sp,
+                        lineHeight = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
             }
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            // Dolny pasek: przycisk DOSTARCZ! lub pasek postępu
-            if (ready) {
-                GlossyPillButton(
-                    onClick = onDeliver,
-                    topColor = CasualColors.GreenTop,
-                    bottomColor = CasualColors.GreenBottom,
-                    borderColor = CasualColors.GoldLight,
-                    cornerRadius = 8.dp,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            scaleX = readyScale
-                            scaleY = readyScale
-                        }
-                ) {
-                    CasualShadowText(
-                        text = "DOSTARCZ!",
-                        color = Color.White,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color(0x661C0B03))
-                        .border(
-                            width = 0.8.dp,
-                            color = if (isLove) Color(0xFFFF80AB).copy(alpha = 0.8f) else CasualColors.GoldMain.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(3.dp)
-                        )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progressFraction)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    if (isLove) {
-                                        listOf(Color(0xFFFF80AB), Color(0xFFFFD1DC))
-                                    } else {
-                                        listOf(CasualColors.AmberTop, CasualColors.GoldLight)
-                                    }
-                                )
-                            )
-                    )
-                }
+        }
+        if (ready) {
+            GlossyPillButton(onClick = onDeliver, topColor = CasualColors.GreenTop,
+                bottomColor = CasualColors.GreenBottom, borderColor = CasualColors.GoldLight,
+                cornerRadius = 10.dp, contentPadding = PaddingValues(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().graphicsLayer {
+                    scaleX = readyScale
+                    scaleY = readyScale
+                }) {
+                CasualShadowText("DOSTARCZ!", fontSize = 12.sp)
+            }
+        } else {
+            if (displayQuote.isNotBlank()) Text(displayQuote, color = ink, fontSize = 9.sp,
+                lineHeight = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val fraction = order.allRequirements.sumOf {
+                GameEngine.countItemsOfLevel(boardState, it.targetLevel).coerceAtMost(it.requiredCount)
+            }.toFloat() / reqs.sumOf { it.requiredCount }.coerceAtLeast(1)
+            val progress by animateFloatAsState(fraction, tween(250), label = "order_progress")
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x4427180A))) {
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(CasualColors.GreenMid))
             }
         }
     }
@@ -1806,6 +1632,7 @@ private fun GeneratorFooter(
             .height(78.dp)
     ) {
 
+        CarvedSign(Modifier.fillMaxWidth().height(45.dp).align(Alignment.BottomCenter), floral = false)
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -1836,18 +1663,15 @@ private fun GeneratorFooter(
                     }
                 }
 
-                DockCircleControl(
+                CounterButton(
                     onClick = onOpenBackpack,
-                    topColor = Color(0xFF4F8FF7),
-                    bottomColor = Color(0xFF1D418A),
-                    ringColor = CasualColors.GoldMain,
                     label = "${board.backpack.size}/$backpackCapacity",
                     contentDesc = "Plecak: ${board.backpack.size} z $backpackCapacity"
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(7.dp)
+                            .padding(1.dp)
                     ) {
                         BackpackIllustration()
                     }
@@ -1861,18 +1685,15 @@ private fun GeneratorFooter(
                     .fillMaxHeight(),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                DockCircleControl(
+                CounterButton(
                     onClick = { onOpenShop(0) },
-                    topColor = CasualColors.RedTop,
-                    bottomColor = CasualColors.RedBottom,
-                    ringColor = CasualColors.GoldMain,
                     label = "Sklep",
                     contentDesc = "Otwórz sklep"
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(6.dp)
+                            .padding(1.dp)
                     ) {
                         ShopIconIllustration()
                     }
@@ -1983,7 +1804,7 @@ private fun GeneratorFooter(
                             }
                             onGeneratorClick()
                         }
-                        .padding(8.dp)
+                        .padding(1.dp)
                         .semantics { contentDescription = "Generator: ${theme.generatorName}" },
                     contentAlignment = Alignment.Center
                 ) {
@@ -2003,7 +1824,7 @@ private fun GeneratorFooter(
                         CasualShadowText(
                             text = if (isX2Active) "-2 ⚡" else "-1 ⚡",
                             color = if (isX2Active) CasualColors.CoinTextCyan else CasualColors.GoldLight,
-                            fontSize = 8.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
@@ -2017,20 +1838,17 @@ private fun GeneratorFooter(
                     .fillMaxHeight(),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                DockCircleControl(
+                CounterButton(
                     onClick = { onOpenShop(2) },
-                    topColor = CasualColors.AmberTop,
-                    bottomColor = CasualColors.AmberBottom,
-                    ringColor = CasualColors.GoldLight,
                     label = "Wystrój",
                     contentDesc = "Wystrój i dekoracje straganu"
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(6.dp)
+                            .padding(1.dp)
                     ) {
-                        DecorationIconIllustration(decorId = "decor_cat")
+                        BoutiqueSprite(roomIcon(LocalRoom.current, 0))
                     }
                 }
             }
@@ -2042,11 +1860,8 @@ private fun GeneratorFooter(
                     .fillMaxHeight(),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                DockCircleControl(
+                CounterButton(
                     onClick = onOpenWheel,
-                    topColor = Color(0xFFA855F7),
-                    bottomColor = Color(0xFF5B21B6),
-                    ringColor = if (board.freeWheelSpins > 0) CasualColors.GoldLight else CasualColors.GoldMain,
                     label = "Koło",
                     badgeCount = board.freeWheelSpins,
                     badgePulse = ringPulse,
@@ -2055,7 +1870,7 @@ private fun GeneratorFooter(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(5.dp)
+                            .padding(1.dp)
                     ) {
                         FortuneWheelIconIllustration()
                     }
@@ -2066,11 +1881,8 @@ private fun GeneratorFooter(
 }
 
 @Composable
-private fun DockCircleControl(
+private fun CounterButton(
     onClick: () -> Unit,
-    topColor: Color,
-    bottomColor: Color,
-    ringColor: Color,
     label: String,
     contentDesc: String,
     badgeCount: Int = 0,
@@ -2082,16 +1894,13 @@ private fun DockCircleControl(
         verticalArrangement = Arrangement.Bottom
     ) {
         Box(contentAlignment = Alignment.Center) {
-            GlossyCircleButton(
-                onClick = onClick,
-                topColor = topColor,
-                bottomColor = bottomColor,
-                ringColor = ringColor,
-                size = 44.dp,
-                modifier = Modifier.semantics { contentDescription = contentDesc }
-            ) {
-                iconContent()
-            }
+            Box(
+                Modifier.size(54.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xD6FFF3C7), Color.Transparent)))
+                    .clickable(onClick = onClick)
+                    .semantics { contentDescription = contentDesc },
+                contentAlignment = Alignment.Center
+            ) { iconContent() }
 
             if (badgeCount > 0) {
                 Box(
@@ -2112,7 +1921,7 @@ private fun DockCircleControl(
                     CasualShadowText(
                         text = "$badgeCount",
                         color = Color.White,
-                        fontSize = 8.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Black
                     )
                 }
@@ -2124,14 +1933,14 @@ private fun DockCircleControl(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(7.dp))
-                .background(CasualColors.DarkWoodOutline)
-                .border(0.9.dp, CasualColors.GoldMain, RoundedCornerShape(7.dp))
-                .padding(horizontal = 5.dp, vertical = 1.dp)
+                .background(if (LocalNight.current) Color(0xFF102843) else Color(0xFFFFE1AC))
+                .padding(horizontal = 6.dp, vertical = 1.dp)
         ) {
             CasualShadowText(
                 text = label,
-                color = CasualColors.GoldLight,
-                fontSize = 8.5.sp,
+                color = if (LocalNight.current) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
+                shadowColor = Color.Transparent,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold
             )
         }

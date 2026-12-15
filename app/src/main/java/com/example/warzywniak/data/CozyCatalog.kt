@@ -378,7 +378,7 @@ object CozyCatalog {
     )
 
     fun decorationById(id: String): DecorationDef? =
-        decorations.firstOrNull { it.id == id }
+        decorations.firstOrNull { it.id == id } ?: FlowerRoom.options.firstOrNull { it.id == id }
 
     val achievements: List<AchievementDef> = listOf(
         AchievementDef(

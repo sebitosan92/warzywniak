@@ -125,11 +125,15 @@ fun WoodGoldPanel(
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val nocturnal = com.example.warzywniak.ui.artwork.LocalNight.current &&
+        woodBottom != Color(0xFF4A1026)
+    val grain = if (nocturnal) listOf(Color(0xFF265481), Color(0xFF133C57), Color(0xFF09243D))
+        else listOf(woodTop, androidx.compose.ui.graphics.lerp(woodTop, woodBottom, .35f), woodBottom)
     Box(
         modifier = modifier
             .shadow(elevation, shape)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(woodTop, woodBottom)))
+            .background(Brush.verticalGradient(grain))
             .border(1.5.dp, outerBorder, shape)
             .padding(1.5.dp)
             .border(2.dp, goldBorder, RoundedCornerShape((cornerRadius - 1.5.dp).coerceAtLeast(4.dp)))

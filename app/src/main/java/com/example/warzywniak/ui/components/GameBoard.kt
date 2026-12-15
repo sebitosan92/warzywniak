@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -155,7 +156,16 @@ fun MergeBoard(
     onCellDragComplete: (fromIndex: Int, toIndex: Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = theme.palette
+    val night = com.example.warzywniak.ui.artwork.LocalNight.current
+    val palette = if (night) theme.palette.copy(
+        boardFrameInner = Color(0xFF132343), boardFrameOuter = Color(0xFF0D415F),
+        tileCoveredLight = Color(0xFF2C5081), tileCoveredDark = Color(0xFF254572),
+        tileSemiLockedLight = Color(0xFF8A96CC), tileSemiLockedDark = Color(0xFF778ABD),
+        tileOpenLight = Color(0xFFA5EEE8), tileOpenDark = Color(0xFF8CDBD8)
+    ) else theme.palette.copy(boardFrameInner = Color(0xFF995429),
+        tileCoveredLight = Color(0xFFFFE7BB), tileCoveredDark = Color(0xFFF9D4A5),
+        tileSemiLockedLight = Color(0xFFEDB486), tileSemiLockedDark = Color(0xFFE5A57D),
+        tileOpenLight = Color(0xFFC7F6CC), tileOpenDark = Color(0xFFB4EBC9))
     val boardSize = boardState.boardSize.coerceAtLeast(1)
     val currentBoardState by rememberUpdatedState(boardState)
     val currentDeleteMode by rememberUpdatedState(isDeleteMode)
@@ -395,9 +405,9 @@ fun MergeBoard(
 
                 val isDenseBoard = boardSize >= 8
                 val tileCornerDp = if (isDenseBoard) 5.dp else 7.dp
-                val tilePaddingDp = if (isDenseBoard) 1.dp else 1.5.dp
+                val tilePaddingDp = if (isDenseBoard) .7.dp else 1.dp
                 val treasureBadgeSize = if (isDenseBoard) 14.dp else 16.dp
-                val lockBadgeSize = if (isDenseBoard) 11.dp else 13.dp
+                val lockBadgeSize = if (isDenseBoard) 12.dp else 16.dp
                 val lockIconSize = if (isDenseBoard) 7.5.dp else 8.5.dp
 
                 Box(
@@ -569,46 +579,7 @@ fun MergeBoard(
                                                 scaleY = cellRevealScale
                                             }
                                             .clip(tileShape)
-                                            .background(cellBg)
-                                            .drawBehind {
-                                                val cornerPx = tileCornerDp.toPx()
-                                                when (tileState) {
-                                                    TileState.OPEN -> {
-                                                        drawLine(
-                                                            color = Color(0x55FFFFFF),
-                                                            start = Offset(4f, 2f),
-                                                            end = Offset(size.width - 4f, 2f),
-                                                            strokeWidth = 2f
-                                                        )
-                                                        drawLine(
-                                                            color = Color(0x1C002B5C),
-                                                            start = Offset(4f, size.height - 2f),
-                                                            end = Offset(size.width - 4f, size.height - 2f),
-                                                            strokeWidth = 2.5f
-                                                        )
-                                                    }
-                                                    TileState.SEMI_LOCKED -> {
-                                                        drawRoundRect(
-                                                            color = palette.boardFrameOuter.copy(alpha = 0.45f),
-                                                            style = Stroke(width = 3.0f),
-                                                            cornerRadius = CornerRadius(cornerPx, cornerPx)
-                                                        )
-                                                        drawLine(
-                                                            color = Color(0x302A1205),
-                                                            start = Offset(3f, 2f),
-                                                            end = Offset(size.width - 3f, 2f),
-                                                            strokeWidth = 2.0f
-                                                        )
-                                                    }
-                                                    TileState.COVERED -> {
-                                                        drawRoundRect(
-                                                            color = palette.boardFrameInner.copy(alpha = 0.30f),
-                                                            style = Stroke(width = 2f),
-                                                            cornerRadius = CornerRadius(cornerPx, cornerPx)
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            .porcelain(cellBg)
                                             .semantics { contentDescription = cellSemanticDesc },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -620,9 +591,11 @@ fun MergeBoard(
                                                     .padding(if (isDenseBoard) 4.dp else 6.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                ThemeTileWatermark(
+                                                if (theme.id == com.example.warzywniak.data.ThemeCatalog.KWIACIARNIA_ID) {
+                                                    Rosette(night)
+                                                } else ThemeTileWatermark(
                                                     themeId = theme.id,
-                                                    tint = palette.boardFrameInner.copy(alpha = 0.28f)
+                                                    tint = if (night) Color(0xAAE9BD7C) else palette.boardFrameInner.copy(alpha = 0.28f)
                                                 )
                                             }
                                         }
@@ -711,8 +684,9 @@ fun MergeBoard(
                                                     .border(0.8.dp, Color(0x99FFF8E6), CircleShape),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(
-                                                    imageVector = if (isNextUnlock) Icons.Rounded.Add else Icons.Rounded.Lock,
+                                                if (!isNextUnlock) com.example.warzywniak.ui.artwork.BoutiqueSprite(49)
+                                                else Icon(
+                                                    imageVector = Icons.Rounded.Add,
                                                     contentDescription = null,
                                                     tint = if (isMatchingTarget) CasualColors.DarkWoodOutline else Color(0xFFFFE082),
                                                     modifier = Modifier.size(lockIconSize)
@@ -925,7 +899,7 @@ fun MergeBoard(
                                         if (isMatchingTarget || isPairHighlighted || isTutorialLevel1) {
                                             val isSemiMatch = isMatchingTarget && isSemiLocked
                                             val ringColor = when {
-                                                isPairHighlighted -> Color(0xFFFF5252).copy(alpha = pulseAlpha)
+                                                isPairHighlighted -> Color(0xFFFFC12F).copy(alpha = .65f + .35f * pulseAlpha)
                                                 isWildMergeHighlight || isSemiMatch ->
                                                     palette.goldHighlight.copy(alpha = 0.72f + 0.28f * pulseAlpha)
                                                 isMatchingTarget ->
@@ -1387,4 +1361,42 @@ private fun cellCenterOffset(index: Int, cellSizePx: Float, boardSize: Int): Off
         x = (col + 0.5f) * cellSizePx,
         y = (row + 0.5f) * cellSizePx
     )
+}
+
+private fun Modifier.porcelain(base: Color) = drawWithCache {
+    val glaze = Brush.verticalGradient(
+        0f to androidx.compose.ui.graphics.lerp(base, Color.White, .38f),
+        .1f to androidx.compose.ui.graphics.lerp(base, Color.White, .14f),
+        .78f to base,
+        .93f to androidx.compose.ui.graphics.lerp(base, Color.Black, .06f),
+        1f to androidx.compose.ui.graphics.lerp(base, Color.Black, .28f)
+    )
+    val rim = Brush.linearGradient(listOf(Color(0xBFFFFFFF),Color(0x40FFFBE6),Color(0x4524130C)))
+    val thickness = size.minDimension * .055f
+    onDrawBehind {
+        drawRect(glaze)
+        drawRoundRect(rim, cornerRadius = CornerRadius(size.minDimension * .15f), style = Stroke(thickness))
+    }
+}
+
+@Composable
+private fun Rosette(night: Boolean) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val r = size.minDimension
+        val relief = if (night) Color(0xFF315783) else Color(0xFFF0C495)
+        val highlight = if (night) Color(0xFF678FC0) else Color(0xFFFFEED5)
+        val shade = if (night) Color(0xFF112E54) else Color(0xFFCE8D5A)
+        repeat(6) { i ->
+            rotate(i * 60f, center) {
+                val p = center - Offset(.105f*r, .375f*r)
+                val petal = Size(.21f*r,.32f*r)
+                drawOval(shade.copy(alpha=.6f), p, petal)
+                drawOval(Brush.verticalGradient(listOf(highlight,relief),p.y,p.y+petal.height),
+                    p+Offset(.011f*r,.019f*r), Size(.188f*r,.29f*r))
+            }
+        }
+        drawCircle(shade,.115f*r)
+        drawCircle(Brush.radialGradient(listOf(highlight,relief),
+            center-Offset(.03f*r,.04f*r),.12f*r),.099f*r)
+    }
 }

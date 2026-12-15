@@ -92,6 +92,7 @@ class GameRepository(context: Context) {
         vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
         zen = prefs.getBoolean("zen", false),
         hints = prefs.getBoolean("hints", true),
+        lighting = prefs.getString("lighting", "auto") ?: "auto",
         musicVolume = prefs.getInt("musicVolume", 0).coerceIn(0, 100)
     )
 
@@ -99,6 +100,7 @@ class GameRepository(context: Context) {
         prefs.edit()
             .putBoolean("zen", settings.zen)
             .putBoolean("hints", settings.hints)
+            .putString("lighting", settings.lighting)
             .putInt("musicVolume", settings.musicVolume)
             .putBoolean(KEY_SOUND_ENABLED, settings.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, settings.vibrationEnabled)

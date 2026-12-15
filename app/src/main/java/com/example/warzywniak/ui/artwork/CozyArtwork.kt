@@ -1879,17 +1879,15 @@ fun CustomerAvatarIllustration(
     avatarKey: String,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        when (avatarKey) {
-            "cust_grandma" -> drawAvatarGrandma()
-            "cust_cat" -> drawAvatarCat()
-            "cust_florist" -> drawAvatarFlorist()
-            "cust_baker" -> drawAvatarBaker()
-            "cust_elf" -> drawAvatarElf()
-            "cust_love" -> drawAvatarLoveEnvelope()
-            else -> drawAvatarGrandma()
-        }
+    val sprite = when (avatarKey) {
+        "cust_cat" -> 5
+        "cust_grandma" -> 6
+        "cust_baker" -> 7
+        "cust_florist" -> 8
+        "cust_elf" -> 9
+        else -> 10
     }
+    BoutiqueSprite(sprite, modifier)
 }
 
 private fun DrawScope.drawAvatarBackdrop(topColor: Color, bottomColor: Color) {
@@ -2155,121 +2153,14 @@ private fun DrawScope.drawAvatarLoveEnvelope() {
 fun LadybugIllustration(
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val sw = cozyStroke()
-
-        // Miękki cień 2.5D
-        drawOval(Color(0x303A1D08), Offset(w * 0.18f, h * 0.78f), Size(w * 0.64f, h * 0.14f))
-
-        rotate(-20f, pivot = Offset(w * 0.50f, h * 0.52f)) {
-            // Czułki i główka
-            drawLine(CozyOutline, Offset(w * 0.44f, h * 0.24f), Offset(w * 0.35f, h * 0.11f), sw * 0.75f, StrokeCap.Round)
-            drawLine(CozyOutline, Offset(w * 0.56f, h * 0.24f), Offset(w * 0.65f, h * 0.11f), sw * 0.75f, StrokeCap.Round)
-            drawCircle(CozyOutline, w * 0.03f, Offset(w * 0.35f, h * 0.11f))
-            drawCircle(CozyOutline, w * 0.03f, Offset(w * 0.65f, h * 0.11f))
-
-            drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF5D4037), Color(0xFF21130D)), center = Offset(w * 0.46f, h * 0.25f), radius = w * 0.16f), radius = w * 0.13f, center = Offset(w * 0.50f, h * 0.28f))
-            drawCircle(CozyOutline, w * 0.13f, Offset(w * 0.50f, h * 0.28f), style = Stroke(sw * 0.8f))
-            drawCircle(Color.White, w * 0.025f, Offset(w * 0.44f, h * 0.23f))
-            drawCircle(Color.White, w * 0.025f, Offset(w * 0.56f, h * 0.23f))
-
-            // Błyszcząca czerwona skorupka biedronki
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFF8A80), Color(0xFFF63B2B), Color(0xFFB71212)),
-                    center = Offset(w * 0.39f, h * 0.44f),
-                    radius = w * 0.45f
-                ),
-                topLeft = Offset(w * 0.22f, h * 0.29f),
-                size = Size(w * 0.56f, h * 0.54f)
-            )
-            // Linia przedziałki skrzydełek
-            drawLine(CozyOutline, Offset(w * 0.50f, h * 0.30f), Offset(w * 0.50f, h * 0.82f), sw * 0.9f, StrokeCap.Round)
-
-            // Czarne kropki
-            listOf(
-                Offset(w * 0.36f, h * 0.44f) to w * 0.055f,
-                Offset(w * 0.64f, h * 0.44f) to w * 0.055f,
-                Offset(w * 0.33f, h * 0.62f) to w * 0.048f,
-                Offset(w * 0.67f, h * 0.62f) to w * 0.048f,
-                Offset(w * 0.41f, h * 0.74f) to w * 0.036f,
-                Offset(w * 0.59f, h * 0.74f) to w * 0.036f
-            ).forEach { (pos, r) ->
-                drawCircle(Color(0xFF2B170D), r, pos)
-            }
-
-            drawOval(CozyOutline, Offset(w * 0.22f, h * 0.29f), Size(w * 0.56f, h * 0.54f), style = Stroke(sw))
-
-            // Połysk specular
-            rotate(-18f, pivot = Offset(w * 0.37f, h * 0.42f)) {
-                drawOval(CozySpecular, Offset(w * 0.31f, h * 0.38f), Size(w * 0.12f, h * 0.07f))
-            }
-            drawCircle(CozySpecular, w * 0.022f, Offset(w * 0.30f, h * 0.52f))
-        }
-    }
+    BoutiqueSprite(19, modifier)
 }
 
 @Composable
 fun TrophyIconIllustration(
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val sw = cozyStroke()
-
-        // Cień
-        drawOval(Color(0x303A1D08), Offset(w * 0.20f, h * 0.82f), Size(w * 0.60f, h * 0.12f))
-
-        // Złote uszy pucharu
-        drawArc(CozyOutline, 90f, 180f, false, Offset(w * 0.13f, h * 0.22f), Size(w * 0.22f, h * 0.28f), style = Stroke(sw * 2.1f, cap = StrokeCap.Round))
-        drawArc(Color(0xFFFFCA28), 90f, 180f, false, Offset(w * 0.13f, h * 0.22f), Size(w * 0.22f, h * 0.28f), style = Stroke(sw * 1.2f, cap = StrokeCap.Round))
-        drawArc(CozyOutline, -90f, 180f, false, Offset(w * 0.65f, h * 0.22f), Size(w * 0.22f, h * 0.28f), style = Stroke(sw * 2.1f, cap = StrokeCap.Round))
-        drawArc(Color(0xFFFFCA28), -90f, 180f, false, Offset(w * 0.65f, h * 0.22f), Size(w * 0.22f, h * 0.28f), style = Stroke(sw * 1.2f, cap = StrokeCap.Round))
-
-        // Złota nóżka pucharu
-        drawRect(
-            brush = Brush.horizontalGradient(listOf(Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFD97706))),
-            topLeft = Offset(w * 0.43f, h * 0.56f),
-            size = Size(w * 0.14f, h * 0.16f)
-        )
-        drawRect(CozyOutline, Offset(w * 0.43f, h * 0.56f), Size(w * 0.14f, h * 0.16f), style = Stroke(sw * 0.85f))
-
-        // Drewniana podstawa pucharu
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFFA65E2E), Color(0xFF5D3212))),
-            topLeft = Offset(w * 0.26f, h * 0.71f),
-            size = Size(w * 0.48f, h * 0.15f),
-            cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
-        )
-        drawRoundRect(CozyOutline, Offset(w * 0.26f, h * 0.71f), Size(w * 0.48f, h * 0.15f), CornerRadius(w * 0.04f, w * 0.04f), style = Stroke(sw))
-
-        // Główna złota czara pucharu
-        val cup = Path().apply {
-            moveTo(w * 0.24f, h * 0.17f)
-            lineTo(w * 0.76f, h * 0.17f)
-            cubicTo(w * 0.76f, h * 0.48f, w * 0.64f, h * 0.59f, w * 0.50f, h * 0.59f)
-            cubicTo(w * 0.36f, h * 0.59f, w * 0.24f, h * 0.48f, w * 0.24f, h * 0.17f)
-            close()
-        }
-        drawPath(cup, brush = Brush.horizontalGradient(listOf(Color(0xFFFFF9C4), Color(0xFFFFD54F), Color(0xFFF59E0B), Color(0xFFD97706))))
-        drawPath(cup, color = CozyOutline, style = Stroke(sw, join = StrokeJoin.Round))
-
-        // Górna obręcz + emblemat gwiazdy
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFFFFFDE7), Color(0xFFFFCA28))),
-            topLeft = Offset(w * 0.21f, h * 0.14f),
-            size = Size(w * 0.58f, h * 0.07f),
-            cornerRadius = CornerRadius(w * 0.035f, w * 0.035f)
-        )
-        drawRoundRect(CozyOutline, Offset(w * 0.21f, h * 0.14f), Size(w * 0.58f, h * 0.07f), CornerRadius(w * 0.035f, w * 0.035f), style = Stroke(sw * 0.85f))
-
-        drawCozyStar5(Offset(w * 0.50f, h * 0.37f), w * 0.11f, w * 0.048f, fillColor = Color(0xFFFFFDE7), strokeColor = Color(0xFFB45309), strokeWidth = sw * 0.45f)
-        drawLine(CozySpecular, Offset(w * 0.31f, h * 0.24f), Offset(w * 0.33f, h * 0.46f), sw * 1.1f, StrokeCap.Round)
-        drawCozyStar4(Offset(w * 0.80f, h * 0.16f), w * 0.065f, w * 0.022f, fillColor = Color.White, strokeColor = Color(0xFFFFCA28), strokeWidth = sw * 0.3f)
-    }
+    BoutiqueSprite(11, modifier)
 }
 
 @Composable
@@ -2277,6 +2168,13 @@ fun DecorationIconIllustration(
     decorId: String,
     modifier: Modifier = Modifier
 ) {
+    when (decorId) {
+        "decor_cat" -> return BoutiqueSprite(22, modifier)
+        "decor_lights" -> return BoutiqueSprite(24, modifier)
+        "decor_bunting" -> return BoutiqueSprite(23, modifier)
+        "decor_flowers" -> return BoutiqueSprite(21, modifier)
+        "decor_gramophone" -> return BoutiqueSprite(20, modifier)
+    }
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height

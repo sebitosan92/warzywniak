@@ -31,6 +31,12 @@ fun ItemIllustration(
     isSilhouette: Boolean = false,
     silhouetteColor: Color = Color(0xFFB88856)
 ) {
+    if (artworkKey.startsWith("flw_")) {
+        val item = com.example.warzywniak.data.ThemeCatalog.byId("kwiaciarnia_rozana")
+            .items.firstOrNull { it.artworkKey == artworkKey }
+        if (item != null) return BoutiqueSprite(24 + item.level, modifier,
+            if (isSilhouette) ColorFilter.tint(silhouetteColor.copy(alpha = 0.72f)) else null)
+    }
     val tintFilter = if (isSilhouette) {
         ColorFilter.tint(silhouetteColor.copy(alpha = 0.72f), BlendMode.SrcIn)
     } else {

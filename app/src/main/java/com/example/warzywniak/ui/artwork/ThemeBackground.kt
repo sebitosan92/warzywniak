@@ -40,6 +40,11 @@ fun ThemeSceneBackground(
     modifier: Modifier = Modifier,
     onDecorationTap: ((String) -> Unit)? = null
 ) {
+    if (themeId == ThemeCatalog.KWIACIARNIA_ID) {
+        ShopInterior(modifier)
+        return
+    }
+    val night = LocalNight.current
     val needsAnimation = isGreenhouseStage ||
         themeId == ThemeCatalog.SWIATECZNA_ID ||
         themeId == "swiateczny" ||
@@ -137,6 +142,7 @@ fun ThemeSceneBackground(
                     if (isGreenhouseStage && themeId != ThemeCatalog.WARZYWNIAK_ID) {
                         drawGreenhouseGlassOverlay(themeId, anim, cache)
                     }
+                    if (night) drawRect(Color(0x7730235C))
                     if (activeDecorations.isNotEmpty()) {
                         drawDecorationsOverlay(activeDecorations, anim, cache)
                     }

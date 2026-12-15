@@ -165,7 +165,7 @@ data class GameUiState(
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = GameRepository(application)
-    private val soundPlayer = SoundPlayer()
+    private val soundPlayer = SoundPlayer(application)
     private val haptics = HapticController(application)
 
     private var labelClearJob: Job? = null
@@ -1615,8 +1615,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = _uiState.value
         val profile = current.cozyProfile
 
-        if (decorId in profile.ownedDecorations) {
-            val nextActive = if (decorId in profile.activeDecorations) {
+        val slot = com.example.warzywniak.data.FlowerRoom.slotFor(decorId)
+        if (decorId in profile.ownedDecorations || slot?.first()?.id == decorId) {
+            val nextActive = if (slot != null) {
+                com.example.warzywniak.data.FlowerRoom.select(profile.activeDecorations, decorId)
+            } else if (decorId in profile.activeDecorations) {
                 profile.activeDecorations - decorId
             } else {
                 profile.activeDecorations + decorId
@@ -1646,7 +1649,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val updatedProfile = profile.copy(
             ownedDecorations = profile.ownedDecorations + decorId,
-            activeDecorations = profile.activeDecorations + decorId
+            activeDecorations = com.example.warzywniak.data.FlowerRoom.select(profile.activeDecorations, decorId)
         )
         repository.saveCozyProfile(updatedProfile)
         soundPlayer.playDiscovery(current.settings.soundEnabled)

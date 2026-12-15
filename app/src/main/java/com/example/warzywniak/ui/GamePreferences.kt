@@ -1,9 +1,8 @@
 package com.example.warzywniak.ui
 
-import android.media.AudioTrack
-import android.media.AudioFormat
-import android.media.AudioAttributes
+import com.example.warzywniak.R
 import android.widget.Toast
+import com.example.warzywniak.ui.components.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -64,28 +63,35 @@ internal fun GamePreferences(vm: GameViewModel, settings: AppSettings) {
             } finally { busy = false }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Wczytać kopię gry?") },
-        text = { Text("Wybrany zapis zastąpi postęp we wszystkich światach, portfel i liściki. Najpierw możesz wyeksportować obecną grę.") },
-        confirmButton = { TextButton(onClick = {
-            confirm = false
-            load.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-        }) { Text("Wybierz zapis") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anuluj") } }
-    )
+    if (confirm) CasualDialogShell("Wczytać kopię gry?", onDismiss = { confirm = false }) {
+        Text("Wybrany zapis zastąpi postęp we wszystkich światach, portfel i liściki. Najpierw możesz wyeksportować obecną grę.")
+        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = { confirm = false }) { Text("Anuluj") }
+            GlossyPillButton(onClick = {
+                confirm = false
+                load.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            },topColor = CasualColors.GreenTop,bottomColor = CasualColors.GreenBottom) {
+                CasualShadowText("Wybierz zapis")
+            }
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Zen • bez kosztu energii", Modifier.weight(1f))
-            Switch(settings.zen, { vm.updatePreferences(settings.copy(zen = it)) })
+            Switch(settings.zen, { vm.updatePreferences(settings.copy(zen = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = CasualColors.GreenBottom))
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Podpowiedź po 10 s", Modifier.weight(1f))
-            Switch(settings.hints, { vm.updatePreferences(settings.copy(hints = it)) })
+            Switch(settings.hints, { vm.updatePreferences(settings.copy(hints = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = CasualColors.GreenBottom))
         }
+        Text("Oświetlenie",style = MaterialTheme.typography.titleSmall)
+        Text("Auto włącza noc od 19.00 do 7.00.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(6.dp))
+        LightingPicker(settings.lighting) { vm.updatePreferences(settings.copy(lighting = it)) }
+        Spacer(Modifier.height(8.dp))
         Text("Muzyka • ${settings.musicVolume}%")
         Slider(settings.musicVolume.toFloat(), { vm.updatePreferences(settings.copy(musicVolume = it.roundToInt())) },
-            valueRange = 0f..100f)
+            valueRange = 0f..100f, colors = SliderDefaults.colors(thumbColor = CasualColors.GoldDark, activeTrackColor = CasualColors.GreenBottom))
         Text("Kopia zawiera wszystkie światy i prywatne liściki w jawnym tekście.",
             style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -95,28 +101,9 @@ internal fun GamePreferences(vm: GameViewModel, settings: AppSettings) {
     }
 }
 
-// A repeating bell phrase, synthesized locally once per playback session.
-private fun bellLoop(): ShortArray {
-    val rate = 16000
-    val beat = rate * 3 / 5
-    val notes = listOf(60, 67, 76, 72, 67, 0, 74, 0, 57, 64, 72, 76, 71, 0, 69, 0,
-        53, 60, 69, 72, 76, 0, 72, 0, 55, 62, 71, 74, 67, 0, 62, 0)
-    val wave = DoubleArray(beat * notes.size)
-    notes.forEachIndexed { index, note ->
-        if (note > 0) {
-            val omega = 2 * PI * 440 * 2.0.pow((note - 69) / 12.0) / rate
-            for (i in 0 until beat * 5) {
-                val time = i.toDouble() / rate
-                val gain = min(1.0, time * 35) * exp(-2.6 * time)
-                wave[(index * beat + i) % wave.size] += gain * (sin(omega * i) + .18 * sin(omega * i * 2))
-            }
-        }
-    }
-    return ShortArray(wave.size) { (wave[it] * 9000).toInt().toShort() }
-}
-
 @Composable
-internal fun Music(volume: Int) {
+internal fun Music(volume: Int, night: Boolean) {
+    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var playing by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycle) {
@@ -127,27 +114,14 @@ internal fun Music(volume: Int) {
         onDispose { lifecycle.removeObserver(observer) }
     }
     if (!playing || volume == 0) return
-    var track by remember { mutableStateOf<AudioTrack?>(null) }
-    LaunchedEffect(Unit) {
-        val samples = withContext(Dispatchers.Default) { bellLoop() }
-        val player = runCatching {
-            AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(16000)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.size * 2).build()
-        }.getOrNull() ?: return@LaunchedEffect
-        try {
-            if (player.write(samples, 0, samples.size) != samples.size) return@LaunchedEffect
-            player.setLoopPoints(0, samples.size, -1)
-            player.setVolume(volume / 100f)
-            player.play()
-            track = player
-            awaitCancellation()
-        } finally {
-            track = null
-            player.release()
-        }
+    val track = if (night) R.raw.evening else R.raw.morning
+    val player = remember(track) { android.media.MediaPlayer.create(context, track) } ?: return
+    val gain = volume * .004f
+    DisposableEffect(player) {
+        player.isLooping = true
+        player.setVolume(gain, gain)
+        player.start()
+        onDispose { player.release() }
     }
-    SideEffect { track?.setVolume(volume / 100f) }
+    SideEffect { player.setVolume(gain, gain) }
 }

@@ -73,6 +73,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.offset
+import com.example.warzywniak.ui.artwork.BoutiqueSprite
+import com.example.warzywniak.ui.artwork.LocalNight
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,10 +87,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,13 +132,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-private fun CasualDialogShell(
+internal fun CasualDialogShell(
     title: String,
     onDismiss: () -> Unit,
     showCloseButton: Boolean = true,
     headerLeadingIcon: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val night = LocalNight.current
+    val trim = if (night) listOf(Color(0xFF326384), Color(0xFF103454), Color(0xFF062037))
+        else listOf(Color(0xFFFFCF85),Color(0xFFC0773B),Color(0xFF83421F))
+    val paper = if (night) listOf(Color(0xFFE1EAFB),Color(0xFFB6CEE1))
+        else listOf(Color(0xFFFFF8E7),Color(0xFFFFDBA0))
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -152,14 +160,14 @@ private fun CasualDialogShell(
                 .background(Brush.verticalGradient(listOf(CasualColors.GoldLight, CasualColors.GoldMain)))
                 .padding(2.5.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDark)))
-                .padding(8.dp)
+                .background(Brush.verticalGradient(trim))
+                .padding(7.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(CasualColors.CreamLight, CasualColors.CreamDark)))
+                    .background(Brush.verticalGradient(paper))
                     .border(1.5.dp, CasualColors.GoldDark.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .padding(14.dp)
             ) {
@@ -167,21 +175,14 @@ private fun CasualDialogShell(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(CasualColors.DarkWoodOutline)
-                            .padding(1.5.dp)
-                            .clip(RoundedCornerShape(13.5.dp))
-                            .background(CasualColors.GoldMain)
-                            .padding(1.5.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep))),
+                            .height(62.dp),
                         contentAlignment = Alignment.Center
                     ) {
+                        com.example.warzywniak.ui.artwork.CarvedSign(Modifier.matchParentSize())
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = if (showCloseButton) 38.dp else 12.dp)
+                            modifier = Modifier.padding(horizontal = 44.dp)
                         ) {
                             if (headerLeadingIcon != null) {
                                 headerLeadingIcon()
@@ -189,8 +190,11 @@ private fun CasualDialogShell(
                             }
                             CasualShadowText(
                                 text = title,
-                                color = CasualColors.CreamLight,
-                                fontSize = 16.sp,
+                                color = if (night) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
+                                shadowColor = Color.Transparent,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                fontSize = if (title.length > 23) 14.sp else 16.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -216,8 +220,8 @@ private fun CasualDialogShell(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                content()
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { content() }
             }
         }
     }
@@ -645,13 +649,12 @@ fun BackpackDialog(
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .clip(slotShape)
-                                    .background(
-                                        when {
-                                            display?.isWild == true -> Color(0xFF4C1D95).copy(alpha = 0.14f)
-                                            display != null -> theme.palette.tileOpenLight
-                                            else -> Color(0xFFE7D3B1)
-                                        }
-                                    )
+                                    .background(Brush.verticalGradient(when {
+                                        display?.isWild == true -> listOf(Color(0xFFA389C2), Color(0xFFECCAFB))
+                                        display != null -> listOf(Color(0xFF84BDAA),Color(0xFFE6FFD4))
+                                        LocalNight.current -> listOf(Color(0xFF193550),Color(0xFF527895))
+                                        else -> listOf(Color(0xFFBD8557),Color(0xFFF9DCAD))
+                                    }))
                                     .border(
                                         width = if (display != null) 2.dp else 1.5.dp,
                                         color = if (display != null) CasualColors.GoldMain else CasualColors.WoodMedium.copy(alpha = 0.4f),
@@ -668,7 +671,8 @@ fun BackpackDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (display != null) {
-                                    ItemIllustration(artworkKey = display.artworkKey)
+                                    ItemIllustration(artworkKey = display.artworkKey,
+                                        modifier = Modifier.padding(bottom = 6.dp))
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.BottomEnd)
@@ -689,12 +693,8 @@ fun BackpackDialog(
                                         )
                                     }
                                 } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(CasualColors.WoodMedium.copy(alpha = 0.16f))
-                                    )
+                                    BoutiqueSprite(0, Modifier.size(32.dp), androidx.compose.ui.graphics.ColorFilter.tint(
+                                        if (LocalNight.current) Color(0x66FFD99C) else Color(0x44784D21)))
                                 }
                             }
                         }
@@ -750,7 +750,7 @@ fun InfoEncyclopediaDialog(
     var noteDraft by remember(customLoveNote) { mutableStateOf(customLoveNote) }
 
     CasualDialogShell(
-        title = "Przewodnik • ${theme.name}",
+        title = "Opcje i przewodnik",
         onDismiss = onDismiss
     ) {
         Column(
@@ -760,6 +760,36 @@ fun InfoEncyclopediaDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (LocalNight.current) Color(0xFFD5E5F1) else CasualColors.CreamLight,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    SettingsSwitchRow(
+                        label = "Efekty dźwiękowe",
+                        checked = soundEnabled,
+                        icon = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        onToggle = onToggleSound
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0x22795548))
+                    )
+                    SettingsSwitchRow(
+                        label = "Wibracje",
+                        checked = vibrationEnabled,
+                        icon = if (vibrationEnabled) Icons.Rounded.Vibration else Icons.Rounded.MobileOff,
+                        onToggle = onToggleVibration
+                    )
+                    preferences()
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White,
@@ -892,36 +922,6 @@ fun InfoEncyclopediaDialog(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, CasualColors.WoodMedium.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    SettingsSwitchRow(
-                        label = "Dźwięk",
-                        checked = soundEnabled,
-                        icon = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                        onToggle = onToggleSound
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(Color(0x22795548))
-                    )
-                    SettingsSwitchRow(
-                        label = "Wibracje",
-                        checked = vibrationEnabled,
-                        icon = if (vibrationEnabled) Icons.Rounded.Vibration else Icons.Rounded.MobileOff,
-                        onToggle = onToggleVibration
-                    )
-                    preferences()
                 }
             }
 
@@ -1794,7 +1794,8 @@ fun StageRewardDialog(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(13.dp))
-                        .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                        .background(Brush.verticalGradient(if (LocalNight.current) listOf(Color(0xFF236782), Color(0xFF10304A))
+                                else listOf(Color(0xFFAB602D), Color(0xFF663115))))
                         .border(1.8.dp, CasualColors.GoldMain, RoundedCornerShape(13.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1920,6 +1921,7 @@ fun ShopDialog(
     onBuyX3Pack: () -> Unit,
     onBuySupply: (level: Int, cost: Int) -> Unit,
     onBuyUpgrade: (UpgradeType) -> Unit,
+    onOpenInterior: (() -> Unit)? = null,
     onBuyOrToggleDecoration: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -1941,7 +1943,8 @@ fun ShopDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(13.dp))
-                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                    .background(Brush.verticalGradient(if (LocalNight.current) listOf(Color(0xFF236782), Color(0xFF10304A))
+                                else listOf(Color(0xFFAB602D), Color(0xFF663115))))
                     .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(13.dp))
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2200,6 +2203,12 @@ fun ShopDialog(
                         onClick = { onBuyUpgrade(UpgradeType.LUCKY) }
                     )
                 } else {
+                    if (onOpenInterior != null) {
+                        GlossyPillButton(onClick = onOpenInterior, modifier = Modifier.fillMaxWidth(),
+                            topColor = CasualColors.GreenTop, bottomColor = CasualColors.GreenBottom) {
+                            CasualShadowText("Urządź kwiaciarnię")
+                        }
+                    }
                     CozyCatalog.decorations.forEach { decor ->
                         val isOwned = decor.id in cozyProfile.ownedDecorations
                         val isActive = decor.id in cozyProfile.activeDecorations
@@ -2249,8 +2258,8 @@ private fun BoosterShopCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        shadowElevation = 2.dp,
+        color = if (LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF3D9),
+        shadowElevation = 3.dp,
         modifier = Modifier
             .fillMaxWidth()
             .border(1.3.dp, CasualColors.GoldMain, RoundedCornerShape(14.dp))
@@ -2263,11 +2272,9 @@ private fun BoosterShopCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBg)
-                    .border(1.2.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
-                    .padding(5.dp)
+                    .size(51.dp)
+                    .background(Brush.radialGradient(listOf(iconBg,Color.Transparent)))
+                    .padding(1.dp)
             ) {
                 iconContent()
             }
@@ -2373,8 +2380,8 @@ private fun ShopRowCard(
     val isButtonEnabled = buttonEnabledOverride ?: (canAfford && cost != null)
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        shadowElevation = 2.dp,
+        color = if (LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF3D9),
+        shadowElevation = 3.dp,
         modifier = Modifier
             .fillMaxWidth()
             .border(
@@ -2391,11 +2398,9 @@ private fun ShopRowCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBg)
-                    .border(1.2.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
-                    .padding(5.dp)
+                    .size(51.dp)
+                    .background(Brush.radialGradient(listOf(iconBg,Color.Transparent)))
+                    .padding(1.dp)
             ) {
                 iconContent()
             }
@@ -2550,7 +2555,8 @@ fun AchievementsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                        .background(Brush.verticalGradient(if (LocalNight.current) listOf(Color(0xFF236782), Color(0xFF10304A))
+                                else listOf(Color(0xFFAB602D), Color(0xFF663115))))
                         .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
@@ -3084,6 +3090,11 @@ fun LoveNoteDialog(
     noteText: String,
     onDismiss: () -> Unit
 ) {
+    val night = LocalNight.current
+    val trim = if (night) listOf(Color(0xFF326384), Color(0xFF103454), Color(0xFF062037))
+        else listOf(Color(0xFFFFCF85),Color(0xFFC0773B),Color(0xFF83421F))
+    val paper = if (night) listOf(Color(0xFFE1EAFB),Color(0xFFB6CEE1))
+        else listOf(Color(0xFFFFF8E7),Color(0xFFFFDBA0))
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -3100,14 +3111,14 @@ fun LoveNoteDialog(
                 .background(Brush.verticalGradient(listOf(Color(0xFFFFD1DC), Color(0xFFFF80AB), Color(0xFFF48FB1))))
                 .padding(2.5.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF880E4F), Color(0xFF5D1230))))
+                .background(Brush.verticalGradient(trim))
                 .padding(8.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFFFFF5F8), Color(0xFFFFE4EC))))
+                    .background(Brush.verticalGradient(paper))
                     .border(1.5.dp, Color(0xFFF48FB1), RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -3126,6 +3137,7 @@ fun LoveNoteDialog(
                         .background(Brush.verticalGradient(listOf(Color(0xFFAD1457), Color(0xFF6A0F39)))),
                     contentAlignment = Alignment.Center
                 ) {
+                    BoutiqueSprite(37, Modifier.align(Alignment.CenterStart).size(32.dp))
                     CasualShadowText(
                         text = "Wyjątkowa wiadomość ❤️",
                         color = Color(0xFFFFF5F8),
@@ -3202,15 +3214,32 @@ fun LoveNoteDialog(
     }
 }
 
-private fun wheelPrizeSliceLabel(prize: WheelPrizeType): String = when (prize) {
-    WheelPrizeType.COINS_100 -> "100🪙"
-    WheelPrizeType.ENERGY_25 -> "25⚡"
-    WheelPrizeType.GEMS_3 -> "3💎"
-    WheelPrizeType.BOOSTER_SHOVEL -> "Łopatka"
-    WheelPrizeType.BOOSTER_WATERING -> "Konewka"
-    WheelPrizeType.BOOSTER_FERTILIZER -> "Nawóz"
-    WheelPrizeType.WILD_CARD -> "WILD"
-    WheelPrizeType.COINS_250_JACKPOT -> "250🪙!"
+@Composable
+private fun WheelReward(prize: WheelPrizeType, modifier: Modifier) {
+    val sprite = when (prize) {
+        WheelPrizeType.COINS_100, WheelPrizeType.COINS_250_JACKPOT -> 12
+        WheelPrizeType.ENERGY_25 -> 18
+        WheelPrizeType.GEMS_3 -> 13
+        WheelPrizeType.BOOSTER_SHOVEL -> 15
+        WheelPrizeType.BOOSTER_WATERING -> 16
+        WheelPrizeType.BOOSTER_FERTILIZER -> 17
+        WheelPrizeType.WILD_CARD -> null
+    }
+    val amount = when (prize) {
+        WheelPrizeType.COINS_100 -> "100"
+        WheelPrizeType.COINS_250_JACKPOT -> "250"
+        WheelPrizeType.ENERGY_25 -> "25"
+        WheelPrizeType.GEMS_3 -> "3"
+        else -> null
+    }
+    Column(modifier.semantics { contentDescription = wheelPrizeResultDescription(prize) },
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (sprite != null) BoutiqueSprite(sprite, Modifier.size(if (amount != null) 23.dp else 30.dp))
+        else ItemIllustration("special_wild", Modifier.size(28.dp))
+        if (amount != null) CasualShadowText(amount, fontSize = 11.sp,
+            fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                .background(Color(0xAA281109)).padding(horizontal = 4.dp))
+    }
 }
 
 private fun wheelPrizeResultDescription(prize: WheelPrizeType): String = when (prize) {
@@ -3264,7 +3293,6 @@ fun WheelOfFortuneDialog(
         }
     }
 
-    val textMeasurer = rememberTextMeasurer()
     val sliceColors = remember {
         listOf(
             Color(0xFFFF5252),
@@ -3277,25 +3305,6 @@ fun WheelOfFortuneDialog(
             Color(0xFFEC407A)
         )
     }
-    val sliceLabels = remember { WheelPrizeType.entries.map { wheelPrizeSliceLabel(it) } }
-    val labelLayouts = remember(textMeasurer) {
-        sliceLabels.map { label ->
-            textMeasurer.measure(
-                text = label,
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    shadow = Shadow(
-                        color = Color(0xDD271003),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = 3f
-                    )
-                )
-            )
-        }
-    }
-
     CasualDialogShell(
         title = "Koło Fortuny",
         onDismiss = onDismiss,
@@ -3310,10 +3319,15 @@ fun WheelOfFortuneDialog(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(226.dp),
+                modifier = Modifier.size(250.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF458999),Color(0xFF133454))))
+                    .border(2.dp,CasualColors.GoldDark,RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(222.dp)) {
+                BoutiqueSprite(37, Modifier.align(Alignment.BottomStart).size(46.dp))
+                BoutiqueSprite(37, Modifier.align(Alignment.BottomEnd).size(46.dp))
+                Canvas(modifier = Modifier.size(244.dp)) {
                     val w = size.width
                     val h = size.height
                     val center = Offset(w * 0.50f, h * 0.53f)
@@ -3335,7 +3349,11 @@ fun WheelOfFortuneDialog(
                         for (i in 0 until 8) {
                             val startDeg = -90f + i * 45f
                             drawArc(
-                                color = sliceColors[i],
+                                brush = Brush.radialGradient(
+                                    listOf(Color(0xFFFFE6AC),sliceColors[i],
+                                        androidx.compose.ui.graphics.lerp(sliceColors[i],Color.Black,.3f)),
+                                    center = center, radius = innerR
+                                ),
                                 startAngle = startDeg,
                                 sweepAngle = 45f,
                                 useCenter = true,
@@ -3354,24 +3372,6 @@ fun WheelOfFortuneDialog(
                             )
                         }
 
-                        for (i in 0 until 8) {
-                            val sliceRotDeg = i * 45f + 22.5f
-                            val layout = labelLayouts[i]
-                            val labelCenter = Offset(center.x, center.y - innerR * 0.67f)
-                            val worldDeg = (sliceRotDeg + wheelRotation.value).mod(360f)
-                            val flipBottom = worldDeg in 95f..265f
-                            rotate(degrees = sliceRotDeg, pivot = center) {
-                                rotate(degrees = if (flipBottom) 180f else 0f, pivot = labelCenter) {
-                                    drawText(
-                                        textLayoutResult = layout,
-                                        topLeft = Offset(
-                                            x = labelCenter.x - layout.size.width * 0.5f,
-                                            y = labelCenter.y - layout.size.height * 0.5f
-                                        )
-                                    )
-                                }
-                            }
-                        }
                     }
 
                     // Złota obręcz koła + lampki
@@ -3389,13 +3389,13 @@ fun WheelOfFortuneDialog(
                     drawCircle(outline, radius = innerR, center = center, style = Stroke(2.4f))
 
                     val dotOrbit = (outerR + innerR) * 0.5f
-                    for (i in 0 until 8) {
-                        val rad = ((i * 45f + 22.5f) * PI / 180.0).toFloat()
-                        drawCircle(
-                            color = Color(0xFFFFFDE7),
-                            radius = rimWidth * 0.25f,
-                            center = Offset(center.x + cos(rad) * dotOrbit, center.y + sin(rad) * dotOrbit)
-                        )
+                    for (i in 0 until 24) {
+                        val rad = ((i * 15f + 7.5f) * PI / 180.0).toFloat()
+                        val bulb = Offset(center.x + cos(rad) * dotOrbit, center.y + sin(rad) * dotOrbit)
+                        val r = rimWidth * .225f
+                        drawCircle(Color(0xFF9F5316), r * 1.21f, bulb)
+                        drawCircle(Brush.radialGradient(listOf(Color.White,Color(0xFFFFF2A5),
+                            Color(0xFFFBA81E)),bulb - Offset(r*.28f,r*.28f),r*1.35f),r,bulb)
                     }
 
                     // Środkowa piasta
@@ -3424,6 +3424,15 @@ fun WheelOfFortuneDialog(
                     )
                     drawPath(pointer, color = outline, style = Stroke(2.8f, join = StrokeJoin.Round))
                 }
+                // Keep labels upright as their centers orbit the same pivot as the painted wedges.
+                WheelPrizeType.entries.forEachIndexed { index, prize ->
+                    WheelReward(prize, Modifier.graphicsLayer {
+                        val angle = (wheelRotation.value + index * 45f + 22.5f) * PI / 180
+                        translationX = 61.dp.toPx() * sin(angle).toFloat()
+                        translationY = 7.32.dp.toPx() - 61.dp.toPx() * cos(angle).toFloat()
+                    })
+                }
+                BoutiqueSprite(12, Modifier.offset(y = 7.dp).size(45.dp))
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -3723,7 +3732,8 @@ fun StageChapterMapDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
+                    .background(Brush.verticalGradient(if (LocalNight.current) listOf(Color(0xFF236782), Color(0xFF10304A))
+                                else listOf(Color(0xFFAB602D), Color(0xFF663115))))
                     .border(1.5.dp, CasualColors.GoldMain, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center

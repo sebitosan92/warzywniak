@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.warzywniak.data.CozyCatalog
 import com.example.warzywniak.data.GameRepository
 import com.example.warzywniak.data.ThemeCatalog
+import com.example.warzywniak.data.CafeEvening
 import com.example.warzywniak.domain.GameEngine
 import com.example.warzywniak.domain.MoveOutcome
 import com.example.warzywniak.domain.SpawnOutcome
@@ -841,7 +842,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (current.boardState.tutorialStep == TutorialStep.DELIVER_ORDER) {
             repository.markTutorialCompleted()
         }
-        repository.saveBoardState(result.newState)
+
 
         soundPlayer.playOrderDelivered(current.settings.soundEnabled)
         if (result.unlockedCellIndex != null) {
@@ -861,7 +862,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val prevProfile = current.cozyProfile
         var loveNoteToShow: String? = null
-        var nextProfileBase = prevProfile
+        var nextProfileBase = if (current.activeTheme.id == ThemeCatalog.KAWIARNIA_ID) CafeEvening.delivered(prevProfile) else prevProfile
         if (result.completedLoveOrder) {
             val pickedNote = CozyCatalog.pickNextLoveNote(
                 seenNotes = prevProfile.unlockedLoveNotes,
@@ -890,9 +891,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
         val unlockedNewAch = evaluatedUnlocked.size > prevProfile.unlockedAchievements.size
         val finalProfile = nextProfileBase.copy(unlockedAchievements = evaluatedUnlocked)
-        if (finalProfile != prevProfile) {
-            repository.saveCozyProfile(finalProfile)
-        }
+        repository.saveBoardState(result.newState,finalProfile.takeIf { it != prevProfile })
 
         _uiState.update {
             it.copy(
@@ -1611,11 +1610,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun startCafeEvening() {
+        val current = _uiState.value
+        if (current.activeTheme.id != ThemeCatalog.KAWIARNIA_ID ||
+            !CafeEvening.available(current.boardState.coins,current.cozyProfile.cafeRemaining)) return
+        val coins = current.boardState.coins - CafeEvening.cost
+        val board = current.boardState.copy(coins=coins,spawnMultiplier =
+            if (coins >= GameEngine.MULTIPLIER_X2_COST) current.boardState.spawnMultiplier else 1)
+        val profile = current.cozyProfile.copy(cafeRemaining=CafeEvening.duration)
+        repository.saveBoardState(board,profile)
+        _uiState.update { it.copy(boardState=board,cozyProfile=profile,lastMove=null) }
+    }
+
     fun onBuyOrToggleDecoration(decorId: String) {
         val current = _uiState.value
         val profile = current.cozyProfile
 
-        val catalog = if (decorId.startsWith("market_")) com.example.warzywniak.data.MarketRoom
+        val catalog = if (decorId.startsWith("cafe_")) com.example.warzywniak.data.CafeRoom
+            else if (decorId.startsWith("market_")) com.example.warzywniak.data.MarketRoom
             else com.example.warzywniak.data.FlowerRoom
         val slot = catalog.slotFor(decorId)
         if (decorId in profile.ownedDecorations || slot?.first()?.id == decorId) {
@@ -1647,13 +1659,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             coins = newCoins,
             spawnMultiplier = if (newCoins >= GameEngine.MULTIPLIER_X2_COST) board.spawnMultiplier else 1
         )
-        repository.saveBoardState(updatedBoard)
 
         val updatedProfile = profile.copy(
             ownedDecorations = profile.ownedDecorations + decorId,
             activeDecorations = catalog.select(profile.activeDecorations, decorId)
         )
-        repository.saveCozyProfile(updatedProfile)
+        repository.saveBoardState(updatedBoard,updatedProfile)
         soundPlayer.playDiscovery(current.settings.soundEnabled)
         haptics.discovery(current.settings.vibrationEnabled)
 

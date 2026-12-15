@@ -65,3 +65,26 @@ Dla każdego świata wykonać po kolei:
 - [ ] Porównać mały i duży telefon, domyślną i powiększoną czcionkę, jasny i nocny wariant. Sprawdzić paski systemowe, długie nazwy, ceny oraz pełną planszę.
 - [ ] Dopracować subtelne animacje światła, liści, połączenia i odbioru nagrody. Efekty nie mogą zasłaniać celu ruchu ani utrudniać odczytu kolejnego zamówienia.
 - [ ] Przygotować końcową galerię porównawczą czterech światów. Każdy świat powinien być rozpoznawalny po samym wnętrzu i szyldzie, a wspólne przyciski powinny pozostawać w tych samych miejscach.
+
+## Kocia Kawiarnia · zaakceptowana koncepcja wnętrza
+
+W centrum stoi wyspa z ekspresem. Kanapa biegnie pod oknem, a schody prowadzą na kocią antresolę. Ekspres, kanapa, lampy i drapak mają osobne warstwy. W obu porach dnia gra pobiera te same warianty z profilu. Koty i dodatki zależne od wyboru gracza pozostają oddzielone od tła.
+
+Do oceny pozostają makiety planszy z motywem łapki, półek sklepu, plecaka i koła. Wymiary planszy, pojemność plecaka i nagrody koła wynikają ze stanu gry.
+
+### Propozycja cen do testów
+
+Portfel jest wspólny dla światów. W wersji 1.4.0 pełny zestaw ulepszeń kosztuje 6 110 monet. Wszystkie dodatki i płatne warianty wystroju obu lokali kosztują łącznie 5 500 monet. Te zakupy są jednorazowe.
+
+- Zachować obecne zakupy i podstawowe ceny pomocy. W nowych lokalach zapewnić darmowy wariant każdego elementu.
+- W kawiarni zaproponować po dwa płatne warianty w każdej z czterech kategorii za 1 250 i 4 000 monet. Zakup dowolnego wariantu bez wymogu kupienia tańszego. Komplet czterech najdroższych kosztuje 16 000 monet, wszystkie osiem kosztuje 21 000.
+- Po skompletowaniu wystroju proponować dobrowolny wieczór tematyczny za 1 500 monet. Przykładowo wieczór jazzowy daje na pięć zamówień specjalne oświetlenie i gości, a po zakończeniu pamiątkową fotografię do albumu. Pokazać efekt, czas trwania i koszt przed potwierdzeniem. Nie zastępować mebli gracza. Bez automatycznego odnawiania i dodatkowych wypłat monet.
+- Przed wdrożeniem sprawdzić dochód netto z 30 zamówień na początku i pod koniec kampanii. Porównać liczbę zamówień potrzebnych na zakup i saldo po kolejnych wieczorach. Ceny skalibrować po próbach. Jedno zgłoszenie salda ponad 20 000 monet nie określa typowego dochodu graczy.
+
+### Wersja 1.5.0
+
+Kawiarnia otrzymała 12 ilustracji produktów i 12 wariantów wyposażenia. Ceny z powyższej propozycji dotyczą wyłącznie nowych mebli i sprzętów. Wspólny portfel oraz dotychczasowe ceny w innych lokalach pozostają bez zmian.
+
+Wieczór jazzowy uruchamia się w zakładce Wystrój przyciskiem Jazz. Po piątej dostawie w kawiarni album zapisuje komplet czterech wybranych przedmiotów. Jest 81 różnych zestawów. Powtórzenie zestawu zwiększa licznik wieczorów bez duplikatu w albumie. To wydarzenie wizualne, bez nowej ścieżki dźwiękowej.
+
+Do kolejnych iteracji pozostają pomiary tempa zarabiania, kolekcja kotów, remonty oraz kolekcje sezonowe i ekskluzywne. Przy sprawdzaniu balansu warto osobno porównać graczy zaczynających grę i osoby z pełnymi ulepszeniami.

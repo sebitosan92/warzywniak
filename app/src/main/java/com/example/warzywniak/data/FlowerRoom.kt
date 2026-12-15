@@ -39,3 +39,30 @@ sealed class RoomCatalog {
         return (active - group.map { it.id }.toSet()) + id
     }
 }
+
+object CafeRoom : RoomCatalog() {
+    val labels = listOf("Ekspres", "Kanapa", "Lampy", "Drapak")
+    private fun variants(key: String, vararg names: String) = names.mapIndexed { i,name ->
+        DecorationDef("cafe_${key}_$i", name, "", listOf(0,1250,4000)[i])
+    }
+    override val slots = listOf(
+        variants("machine","Miętowy","Wiśniowy","Perłowy"),
+        variants("sofa","Turkusowa","Różowa","Karmelowa"),
+        variants("lamp","Miedziane","Szklane","Złote"),
+        variants("tower","Drewniany","Pluszowy","Wiklinowy")
+    )
+}
+
+object CafeEvening {
+    const val cost = 1500
+    const val duration = 5
+    fun available(coins: Int, remaining: Int) = remaining == 0 && coins >= cost
+    fun delivered(profile: com.example.warzywniak.model.CozyProfileState): com.example.warzywniak.model.CozyProfileState {
+        if (profile.cafeRemaining <= 0) return profile
+        val last = profile.cafeRemaining == 1
+        val picture = CafeRoom.slots.indices.joinToString("") { CafeRoom.index(profile.activeDecorations,it).toString() }
+        return profile.copy(cafeRemaining = profile.cafeRemaining-1,
+            cafeEvenings = profile.cafeEvenings + if (last) 1 else 0,
+            cafePhotos = if (last) profile.cafePhotos + picture else profile.cafePhotos)
+    }
+}

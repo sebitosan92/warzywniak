@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.warzywniak.data.FlowerRoom
 import com.example.warzywniak.data.MarketRoom
+import com.example.warzywniak.data.CafeRoom
+import com.example.warzywniak.data.CafeEvening
 import com.example.warzywniak.data.ThemeCatalog
 import com.example.warzywniak.ui.artwork.*
 import com.example.warzywniak.ui.components.*
@@ -54,13 +56,16 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
     val active = state.cozyProfile.activeDecorations
     val night = LocalNight.current
     val market = state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID
-    val catalog = if (market) MarketRoom else FlowerRoom
-    val labels = if (market) MarketRoom.labels else FlowerRoom.labels
+    val cafe = LocalCafe.current
+    val catalog = if (cafe) CafeRoom else if (market) MarketRoom else FlowerRoom
+    val labels = if (cafe) CafeRoom.labels else if (market) MarketRoom.labels else FlowerRoom.labels
     val chosen = catalog.selected(active,slot)
     val profile = state.cozyProfile
     Column(Modifier.fillMaxSize().background(Color(0xFF173344)),horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.widthIn(max = 580.dp).fillMaxWidth().weight(1f).clipToBounds()) {
-            if (market) {
+            if (cafe) {
+                CafeScene(active, { slot = it }, vm::onDecorationTapped)
+            } else if (market) {
                 MarketScene(active, { slot = it }, vm::onDecorationTapped)
             } else {
                 ShopInterior(Modifier.wrapContentHeight(Alignment.Top,unbounded = true).height(maxHeight * 1.24f))
@@ -165,7 +170,8 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
                             .border(2.dp,if(selected) CasualColors.GreenBottom else CasualColors.GoldMain,RoundedCornerShape(14.dp))
                             .clickable(enabled = !selected && canUse) { vm.onBuyOrToggleDecoration(option.id) }
                             .padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                            if (market) MarketSprite(slot*3+index,Modifier.size(58.dp),fixture=true)
+                            if (cafe) CafeSprite(slot*3+index,Modifier.size(58.dp),fixture=true)
+                            else if (market) MarketSprite(slot*3+index,Modifier.size(58.dp),fixture=true)
                             else BoutiqueSprite(furniture[slot][index], Modifier.size(58.dp))
                             Text(option.name,fontSize=11.sp,fontWeight=FontWeight.Bold,color=CasualColors.DarkWoodOutline)
                             Text(label,fontSize=12.sp,fontWeight=FontWeight.Black,color=if(canUse) Color(0xFF285D25) else Color(0xFF9B4031))
@@ -173,6 +179,7 @@ internal fun FlowerRoomScreen(state: GameUiState, vm: GameViewModel, exit: () ->
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if (cafe) EveningButton(state,vm)
                     GlossyPillButton(onClick={ vm.openShopDialog(2) },topColor=CasualColors.AmberTop,bottomColor=CasualColors.AmberBottom) {
                         CasualShadowText("Dodatki",fontSize=13.sp)
                     }
@@ -227,4 +234,77 @@ private fun BoxWithConstraintsScope.MarketScene(active: Set<String>, edit: (Int)
     if ("decor_lights" in active) BoutiqueSprite(24,extra("decor_lights",at(.63f,.24f,.36f,.15f)))
     if ("decor_flowers" in active) BoutiqueSprite(21,extra("decor_flowers",at(.78f,.48f,.22f,.13f)))
     if ("decor_gramophone" in active) BoutiqueSprite(20,extra("decor_gramophone",at(.18f,.54f,.22f,.16f)))
+}
+
+@Composable
+private fun BoxWithConstraintsScope.CafeScene(active: Set<String>, edit: (Int) -> Unit, tap: (String) -> Unit) {
+    CafeInterior()
+    val jazz = LocalJazz.current > 0
+    fun at(x: Float,y: Float,w: Float,h: Float) = Modifier.offset(maxWidth*x,maxHeight*y).size(maxWidth*w,maxHeight*h)
+    @Composable fun fixture(slot: Int, m: Modifier) {
+        CafeSprite(slot*3+CafeRoom.index(active,slot),m.semantics {
+            contentDescription = "Zmień: " + CafeRoom.labels[slot]
+        }.clickable { edit(slot) },fixture=true)
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        for (x in listOf(.155f,.385f)) {
+            drawLine(Color(0xFF472B19),Offset(size.width*x,0f),Offset(size.width*x,size.height*.28f),2.dp.toPx())
+            val point = Offset(size.width*x,size.height*.38f)
+            drawCircle(Brush.radialGradient(listOf(Color(if(jazz) 0xD5FF98BA else 0x99FFCF70),Color.Transparent),
+                point,size.width*.24f),size.width*.24f,point)
+        }
+    }
+    fixture(2,at(.045f,.217f,.22f,.19f))
+    fixture(2,at(.275f,.217f,.22f,.19f))
+    fixture(3,at(.66f,.149f,.167f,.138f))
+    fixture(1,at(-.048f,.441f,.49f,.286f))
+    fixture(0,at(.382f,.456f,.405f,.265f))
+    if ("decor_cat" in active) CafeSprite(12,at(.081f,.518f,.205f,.129f).clickable { tap("decor_cat") })
+    if (jazz || "decor_cat" in active) CafeSprite(13,at(.83f,.154f,.145f,.112f))
+    if (jazz) MarketSprite(14,at(.002f,.78f,.21f,.19f))
+    if ("decor_lights" in active || jazz) BoutiqueSprite(24,at(.51f,.228f,.48f,.13f))
+    if ("decor_gramophone" in active || jazz) BoutiqueSprite(20,at(.005f,.663f,.18f,.135f))
+    if ("decor_bunting" in active) BoutiqueSprite(23,at(.62f,.329f,.36f,.12f))
+    if ("decor_flowers" in active) BoutiqueSprite(21,at(.267f,.62f,.15f,.12f))
+    Box(at(.10f,.151f,.57f,.068f),contentAlignment=Alignment.Center) {
+        CarvedSign(Modifier.matchParentSize())
+        CasualShadowText(if (jazz) "♫ Wieczór jazzowy" else "Kocia Kawiarnia",fontSize=17.sp)
+    }
+}
+
+@Composable
+private fun EveningButton(state: GameUiState, vm: GameViewModel) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val profile = state.cozyProfile
+    val left = profile.cafeRemaining
+    val balance = state.boardState.coins
+    GlossyPillButton(onClick={ open=true },topColor=Color(0xFFAB546F),bottomColor=Color(0xFF65213D)) {
+        CasualShadowText(if(left>0) "♫ $left" else "Jazz",fontSize=13.sp)
+    }
+    if (open) CasualDialogShell(title="Wieczór jazzowy",onDismiss={open=false}) {
+        val ink = CasualColors.DarkWoodOutline
+        Text("Na pięć dostaw w kawiarni zapalisz lampki i zaprosisz kociego gościa. Po ostatniej dostawie utrwalisz swój wystrój w albumie. Bez automatycznego odnawiania.",color=ink,fontSize=14.sp)
+        Spacer(Modifier.height(8.dp))
+        if (left > 0) Text("Pozostało dostaw: $left",color=ink,fontWeight=FontWeight.Bold)
+        else {
+            Text("Saldo: $balance monet",color=ink)
+            GlossyPillButton(onClick={ open=false; vm.startCafeEvening() },
+                enabled=CafeEvening.available(balance,left),
+                topColor=CasualColors.GreenTop,bottomColor=CasualColors.GreenBottom) {
+                CasualShadowText("Rozpocznij za ${CafeEvening.cost} monet",fontSize=13.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Album • ${profile.cafePhotos.size}/81   |   Wieczory: ${profile.cafeEvenings}",color=ink,fontWeight=FontWeight.Bold)
+        Text("Każdy inny zestaw daje nową pamiątkę.",color=ink,fontSize=12.sp)
+        for (key in profile.cafePhotos.sorted()) {
+            Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF16534D),RoundedCornerShape(12.dp))) {
+                key.forEachIndexed { i,c ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp)) {
+                        CafeSprite(i*3+c.digitToInt(),fixture=true)
+                    }
+                }
+            }
+        }
+    }
 }

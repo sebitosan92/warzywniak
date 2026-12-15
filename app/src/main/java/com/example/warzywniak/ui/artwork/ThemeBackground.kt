@@ -40,6 +40,7 @@ fun ThemeSceneBackground(
     modifier: Modifier = Modifier,
     onDecorationTap: ((String) -> Unit)? = null
 ) {
+    if (themeId == ThemeCatalog.KAWIARNIA_ID) return CafeInterior(modifier)
     if (themeId == ThemeCatalog.WARZYWNIAK_ID && !isGreenhouseStage) return MarketSquare(modifier)
     if (themeId == ThemeCatalog.KWIACIARNIA_ID) {
         ShopInterior(modifier)

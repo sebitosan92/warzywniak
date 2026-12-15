@@ -37,6 +37,7 @@ private val flowerCols = intArrayOf(0,256,498,750,989,1254)
 
 @Composable
 fun BoutiqueSprite(index: Int, modifier: Modifier = Modifier, tint: ColorFilter? = null) {
+    if (index == 37 && LocalCafe.current) return CafeSprite(15,modifier,tint)
     if (index == 37 && LocalMarket.current) return MarketSprite(1,modifier,tint)
     val flower = index >= 25
     val image = (if (flower) LocalFlowers.current else LocalIcons.current)
@@ -68,11 +69,12 @@ fun ShopInterior(modifier: Modifier = Modifier) {
 
 @Composable
 fun CarvedSign(modifier: Modifier, floral: Boolean = true) {
-    if (LocalMarket.current) {
+    val cafe = LocalCafe.current
+    if (LocalMarket.current || cafe) {
         val night = LocalNight.current
         Canvas(modifier) {
             val r = androidx.compose.ui.geometry.CornerRadius(size.height*.38f)
-            drawRoundRect(Brush.verticalGradient(if (floral) listOf(Color(0xFF689932),
+            drawRoundRect(Brush.verticalGradient(if (cafe) listOf(Color(0xFF925734),Color(0xFF51291E),Color(0xFF301B18)) else if (floral) listOf(Color(0xFF689932),
                 Color(0xFF235530),Color(0xFF163927)) else if (night) listOf(Color(0xFF24604C),Color(0xFF102E2E))
                 else listOf(Color(0xFF98703A),Color(0xFF57280D))),cornerRadius=r)
             drawRoundRect(Color(0xFFFFCE60),cornerRadius=r,style=androidx.compose.ui.graphics.drawscope.Stroke(4f))

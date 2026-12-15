@@ -60,6 +60,11 @@ import com.example.warzywniak.ui.artwork.CarvedSign
 import com.example.warzywniak.ui.artwork.MarketArt
 import com.example.warzywniak.ui.artwork.MarketSprite
 import com.example.warzywniak.ui.artwork.LocalMarket
+import com.example.warzywniak.ui.artwork.LocalCafe
+import com.example.warzywniak.ui.artwork.CafeArt
+import com.example.warzywniak.ui.artwork.CafeSprite
+import com.example.warzywniak.ui.artwork.LocalJazz
+import com.example.warzywniak.ui.artwork.EspressoMachine
 import com.example.warzywniak.data.MarketRoom
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -159,13 +164,15 @@ fun GameScreen(viewModel: GameViewModel) {
 
 @Composable
 internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
-    MarketArt(state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID) { ThemedGame(viewModel,state) }
+    CafeArt(state.activeTheme.id == ThemeCatalog.KAWIARNIA_ID,state.cozyProfile.cafeRemaining) {
+        MarketArt(state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID) { ThemedGame(viewModel,state) }
+    }
 }
 
 @Composable
 private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
     val theme = state.activeTheme
-    val hasRoom = LocalMarket.current || theme.id == ThemeCatalog.KWIACIARNIA_ID
+    val hasRoom = LocalCafe.current || LocalMarket.current || theme.id == ThemeCatalog.KWIACIARNIA_ID
     var room by rememberSaveable(theme.id) { mutableStateOf(false) }
     var replay by remember { mutableStateOf<Int?>(null) }
     replay?.let { index ->
@@ -914,7 +921,7 @@ private fun TopHeaderBar(
                 else -> 37
             }
             val badge = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(40.dp)
-            if (LocalMarket.current) MarketSprite(13,badge) else BoutiqueSprite(emblem,badge)
+            if (LocalCafe.current) CafeSprite(if (LocalJazz.current > 0) 13 else 15,badge) else if (LocalMarket.current) MarketSprite(13,badge) else BoutiqueSprite(emblem,badge)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -939,7 +946,7 @@ private fun TopHeaderBar(
                             .semantics { contentDescription = "Zmień świat gry: ${theme.name}" }
                     ) {
                         CasualShadowText(
-                            text = theme.name,
+                            text = if (LocalJazz.current > 0) "♫ Jazz • jeszcze ${LocalJazz.current}" else theme.name,
                             color = CasualColors.GoldLight,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -1869,7 +1876,8 @@ private fun GeneratorFooter(
                             .fillMaxSize()
                             .padding(1.dp)
                     ) {
-                        if (LocalMarket.current) MarketSprite(MarketRoom.index(LocalRoom.current,0),fixture=true)
+                        if (LocalCafe.current) EspressoMachine(Modifier.fillMaxSize())
+                        else if (LocalMarket.current) MarketSprite(MarketRoom.index(LocalRoom.current,0),fixture=true)
                         else BoutiqueSprite(roomIcon(LocalRoom.current, 0))
                     }
                 }

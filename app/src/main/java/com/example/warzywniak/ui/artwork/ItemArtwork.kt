@@ -31,6 +31,12 @@ fun ItemIllustration(
     isSilhouette: Boolean = false,
     silhouetteColor: Color = Color(0xFFB88856)
 ) {
+    if (artworkKey.startsWith("cafe_")) {
+        val item = com.example.warzywniak.data.ThemeCatalog.byId("kocia_kawiarnia")
+            .items.firstOrNull { it.artworkKey == artworkKey }
+        if (item != null) return CafeSprite(item.level - 1, modifier,
+            if (isSilhouette) ColorFilter.tint(silhouetteColor.copy(alpha = 0.72f)) else null)
+    }
     if (artworkKey.startsWith("veg_")) {
         val item = com.example.warzywniak.data.ThemeCatalog.byId("warzywniak")
             .items.firstOrNull { it.artworkKey == artworkKey }

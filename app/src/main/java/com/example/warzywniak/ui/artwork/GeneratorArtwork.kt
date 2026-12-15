@@ -25,6 +25,7 @@ fun GeneratorIllustration(
     generatorArtworkKey: String,
     modifier: Modifier = Modifier
 ) {
+    if (generatorArtworkKey == "gen_espresso_machine") return EspressoMachine(modifier)
     if (generatorArtworkKey == "gen_basket") return MarketSprite(12, modifier)
     if (generatorArtworkKey == "gen_watering_can") return BoutiqueSprite(2, modifier)
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -43,7 +44,7 @@ fun GeneratorIllustration(
 fun BackpackIllustration(
     modifier: Modifier = Modifier
 ) {
-    BoutiqueSprite(0, modifier)
+    if (LocalCafe.current) CafeSprite(14,modifier) else BoutiqueSprite(0, modifier)
 }
 
 @Composable
@@ -291,7 +292,7 @@ private fun SnowflakeTileWatermark(
 fun ShopIconIllustration(
     modifier: Modifier = Modifier
 ) {
-    if (LocalMarket.current) MarketSprite(13, modifier) else BoutiqueSprite(1, modifier)
+    if (LocalCafe.current) CafeSprite(7,modifier) else if (LocalMarket.current) MarketSprite(13, modifier) else BoutiqueSprite(1, modifier)
 }
 
 @Composable

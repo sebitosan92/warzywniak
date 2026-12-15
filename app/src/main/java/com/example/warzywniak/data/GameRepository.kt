@@ -157,7 +157,7 @@ class GameRepository(context: Context) {
         return fresh
     }
 
-    fun saveBoardState(state: BoardSaveState) {
+    fun saveBoardState(state: BoardSaveState, profile: CozyProfileState? = null) {
         val key = boardKey(state.themeId)
         val prevRaw = prefs.getString(key, null)
         val json = serializeBoardState(state)
@@ -172,6 +172,7 @@ class GameRepository(context: Context) {
         if (!prevWalletRaw.isNullOrBlank() && prevWalletRaw != walletJson && isValidJsonObject(prevWalletRaw)) {
             editor.putString(backupKey(KEY_SHARED_WALLET), prevWalletRaw)
         }
+        if (profile != null) writeProfile(editor,profile)
         editor.putString(key, json)
             .putString(KEY_SHARED_WALLET, walletJson)
             .apply()
@@ -214,6 +215,11 @@ class GameRepository(context: Context) {
             val obj = JSONObject(raw)
             CozyProfileState(
                 ownedDecorations = parseStringSet(obj.optJSONArray("ownedDecorations")),
+                cafeRemaining = obj.optInt("cafeRemaining",0).coerceIn(0,CafeEvening.duration),
+                cafeEvenings = obj.optInt("cafeEvenings",0).coerceAtLeast(0),
+                cafePhotos = parseStringSet(obj.optJSONArray("cafePhotos")).filter { key ->
+                    key.length == 4 && key.all { it in '0'..'2' }
+                }.toSet(),
                 activeDecorations = parseStringSet(obj.optJSONArray("activeDecorations")),
                 unlockedAchievements = parseStringSet(obj.optJSONArray("unlockedAchievements")),
                 claimedAchievements = parseStringSet(obj.optJSONArray("claimedAchievements")),
@@ -235,6 +241,9 @@ class GameRepository(context: Context) {
         JSONObject().apply {
             put("schemaVersion", SCHEMA_VERSION)
             put("ownedDecorations", JSONArray(profile.ownedDecorations.toList()))
+            put("cafeRemaining",profile.cafeRemaining)
+            put("cafeEvenings",profile.cafeEvenings)
+            put("cafePhotos",JSONArray(profile.cafePhotos.toList()))
             put("activeDecorations", JSONArray(profile.activeDecorations.toList()))
             put("unlockedAchievements", JSONArray(profile.unlockedAchievements.toList()))
             put("claimedAchievements", JSONArray(profile.claimedAchievements.toList()))
@@ -249,13 +258,18 @@ class GameRepository(context: Context) {
         }.toString()
 
     fun saveCozyProfile(profile: CozyProfileState) {
+        val editor = prefs.edit()
+        writeProfile(editor,profile)
+        editor.apply()
+    }
+
+    private fun writeProfile(editor: android.content.SharedPreferences.Editor, profile: CozyProfileState) {
         val prevRaw = prefs.getString(KEY_COZY_PROFILE, null)
         val json = serializeProfile(profile)
-        val editor = prefs.edit()
         if (!prevRaw.isNullOrBlank() && prevRaw != json && isValidJsonObject(prevRaw)) {
             editor.putString(backupKey(KEY_COZY_PROFILE), prevRaw)
         }
-        editor.putString(KEY_COZY_PROFILE, json).apply()
+        editor.putString(KEY_COZY_PROFILE, json)
     }
 
     private fun parseStringSet(arr: JSONArray?): Set<String> {

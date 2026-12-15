@@ -216,6 +216,9 @@ data class AchievementDef(
 data class CozyProfileState(
     val ownedDecorations: Set<String> = emptySet(),
     val activeDecorations: Set<String> = emptySet(),
+    val cafeRemaining: Int = 0,
+    val cafeEvenings: Int = 0,
+    val cafePhotos: Set<String> = emptySet(),
     val unlockedAchievements: Set<String> = emptySet(),
     val claimedAchievements: Set<String> = emptySet(),
     val customLoveNote: String = "",

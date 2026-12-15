@@ -77,6 +77,9 @@ import androidx.compose.foundation.layout.offset
 import com.example.warzywniak.ui.artwork.BoutiqueSprite
 import com.example.warzywniak.ui.artwork.LocalNight
 import com.example.warzywniak.ui.artwork.LocalMarket
+import com.example.warzywniak.data.CafeRoom
+import com.example.warzywniak.ui.artwork.LocalCafe
+import com.example.warzywniak.ui.artwork.CafeSprite
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -195,7 +198,7 @@ internal fun CasualDialogShell(
                             }
                             CasualShadowText(
                                 text = title,
-                                color = if (night || LocalMarket.current) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
+                                color = if (night || LocalMarket.current || LocalCafe.current) CasualColors.CreamLight else CasualColors.DarkWoodOutline,
                                 shadowColor = Color.Transparent,
                                 maxLines = 2,
                                 textAlign = TextAlign.Center,
@@ -655,6 +658,7 @@ fun BackpackDialog(
                                     .aspectRatio(1f)
                                     .clip(slotShape)
                                     .background(Brush.verticalGradient(when {
+                                        LocalCafe.current -> listOf(Color(0xFF421428),Color(0xFF952F4A))
                                         display?.isWild == true -> listOf(Color(0xFFA389C2), Color(0xFFECCAFB))
                                         display != null -> listOf(Color(0xFF84BDAA),Color(0xFFE6FFD4))
                                         LocalNight.current -> listOf(Color(0xFF193550),Color(0xFF527895))
@@ -2214,8 +2218,11 @@ fun ShopDialog(
                     if (onOpenInterior != null) {
                         GlossyPillButton(onClick = onOpenInterior, modifier = Modifier.fillMaxWidth(),
                             topColor = CasualColors.GreenTop, bottomColor = CasualColors.GreenBottom) {
-                            CasualShadowText(if (LocalMarket.current) "Urządź stoisko" else "Urządź kwiaciarnię")
+                            CasualShadowText(if (LocalCafe.current) "Urządź kawiarnię" else if (LocalMarket.current) "Urządź stoisko" else "Urządź kwiaciarnię")
                         }
+                    }
+                    if (LocalCafe.current) {
+                        CafeShelves(cozyProfile,boardState.coins,onBuyOrToggleDecoration)
                     }
                     CozyCatalog.decorations.forEach { decor ->
                         val isOwned = decor.id in cozyProfile.ownedDecorations
@@ -2246,6 +2253,41 @@ fun ShopDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CafeShelves(profile: CozyProfileState, coins: Int, buy: (String) -> Unit) {
+    var slot by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF174942))) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF60301A)).padding(vertical=9.dp),
+            horizontalArrangement=Arrangement.SpaceEvenly) {
+            CafeRoom.labels.forEachIndexed { index,label ->
+                Text(label,Modifier.clickable { slot=index }.padding(3.dp),fontSize=11.sp,fontWeight=FontWeight.Bold,
+                    color=if (slot==index) CasualColors.GoldLight else Color.White)
+            }
+        }
+        CafeRoom.slots[slot].forEachIndexed { index,option ->
+            val selected = CafeRoom.selected(profile.activeDecorations,slot)==option
+            val owned = option.cost==0 || option.id in profile.ownedDecorations
+            Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.SpaceEvenly) {
+                CafeSprite(slot*3+index,Modifier.size(78.dp),fixture=true)
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(option.name,color=CasualColors.CreamLight,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    GlossyPillButton(onClick={ buy(option.id) },enabled=!selected && (owned || coins>=option.cost),
+                        topColor=CasualColors.GreenTop,bottomColor=CasualColors.GreenBottom) {
+                        CasualShadowText(when {
+                            selected -> "✓ Wybrano"
+                            owned -> "Ustaw"
+                            else -> "Kup • ${option.cost}"
+                        },fontSize=12.sp)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(8.dp).background(Brush.verticalGradient(
+                listOf(Color(0xFFFFCD75),Color(0xFFAE622E),Color(0xFF452311)))))
         }
     }
 }
@@ -3513,7 +3555,8 @@ fun WheelOfFortuneDialog(
                         translationY = 7.32.dp.toPx() - 61.dp.toPx() * cos(angle).toFloat()
                     })
                 }
-                BoutiqueSprite(12, Modifier.offset(y = 7.dp).size(45.dp))
+                if (LocalCafe.current) CafeSprite(15,Modifier.offset(y = 7.dp).size(50.dp))
+                else BoutiqueSprite(12, Modifier.offset(y = 7.dp).size(45.dp))
             }
 
             Spacer(modifier = Modifier.height(8.dp))

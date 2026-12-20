@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.example.warzywniak.domain.GameEngine
 import com.example.warzywniak.model.TownState
+import com.example.warzywniak.model.Batch
+import com.example.warzywniak.model.Production
+import com.example.warzywniak.model.Machine
+import com.example.warzywniak.model.Recipe
 import com.example.warzywniak.domain.Crop
 import com.example.warzywniak.model.AppSettings
 import com.example.warzywniak.model.BoardSaveState
@@ -212,9 +216,24 @@ class GameRepository(context: Context) {
         return parseCozyProfile(raw) ?: CozyProfileState()
     }
 
+    private fun parseProduction(json: JSONObject?): Production {
+        if (json == null) return Production()
+        val owned = Machine.entries.filter { it.cost>0 && json.optBoolean(it.name,false) }.toSet()
+        val jobs = mutableMapOf<Machine,Batch>()
+        val now = System.currentTimeMillis()
+        for (recipe in Recipe.entries) {
+            val finish = json.optLong(recipe.name,0)
+            if (finish>0 && (recipe.machine.cost==0 || recipe.machine in owned)) {
+                jobs[recipe.machine] = Batch(recipe,minOf(finish,now+recipe.duration))
+            }
+        }
+        return Production(owned,jobs,json.optInt("deliveries").coerceAtLeast(0))
+    }
+
     private fun parseTown(json: JSONObject?): TownState {
         if (json == null) return TownState()
-        val town = TownState(warehouse=json.optInt("warehouse").coerceIn(0,3),
+        val town = TownState(production=parseProduction(json.optJSONObject("production")),
+            warehouse=json.optInt("warehouse").coerceIn(0,3),
             greenhouse=json.optInt("greenhouse").coerceIn(0,3),
             workshop=json.optInt("workshop").coerceIn(0,3))
         val stock = buildMap {
@@ -268,6 +287,11 @@ class GameRepository(context: Context) {
             put("schemaVersion", SCHEMA_VERSION)
             put("town", JSONObject().apply {
                 val town = profile.town
+                put("production",JSONObject().apply {
+                    put("deliveries",town.production.deliveries)
+                    town.production.owned.forEach { put(it.name,true) }
+                    town.production.jobs.values.forEach { put(it.recipe.name,it.finish) }
+                })
                 put("warehouse",town.warehouse)
                 put("greenhouse",town.greenhouse)
                 put("workshop",town.workshop)

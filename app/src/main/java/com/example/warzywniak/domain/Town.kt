@@ -22,6 +22,9 @@ enum class Crop(val level: Int, val minutes: Int, val tool: String, val icon: St
 }
 
 sealed interface TownAction {
+    data class BuyMachine(val machine: Machine): TownAction
+    data class Produce(val recipe: Recipe): TownAction
+    data class Dispatch(val batch: Batch, val contract: Boolean): TownAction
     data class Build(val building: Building, val expectedLevel: Int): TownAction
     data class Deposit(val level: Int): TownAction
     data class Withdraw(val level: Int): TownAction
@@ -52,6 +55,8 @@ object Town {
                 highestDiscoveredLevel=maxOf(board.highestDiscoveredLevel,level)),next,"Produkt jest na planszy.")
         }
         return when (action) {
+            is TownAction.BuyMachine, is TownAction.Produce, is TownAction.Dispatch ->
+                ProductionEngine.apply(board,town,action,now)
             is TownAction.Build -> {
                 val building = action.building
                 val level = building.level(town)

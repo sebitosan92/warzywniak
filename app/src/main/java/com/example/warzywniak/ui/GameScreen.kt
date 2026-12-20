@@ -164,16 +164,20 @@ fun GameScreen(viewModel: GameViewModel) {
 
 @Composable
 internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
+    var townOpen by rememberSaveable { mutableStateOf(false) }
+    if (townOpen) {
+        TownScreen(state,viewModel::manageTown,viewModel::selectTheme) { townOpen=false }
+        return
+    }
     CafeArt(state.activeTheme.id == ThemeCatalog.KAWIARNIA_ID,state.cozyProfile.cafeRemaining) {
-        MarketArt(state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID) { ThemedGame(viewModel,state) }
+        MarketArt(state.activeTheme.id == ThemeCatalog.WARZYWNIAK_ID) { ThemedGame(viewModel,state) { townOpen=true } }
     }
 }
 
 @Composable
-private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
+private fun ThemedGame(viewModel: GameViewModel, state: GameUiState, openTown: ()->Unit) {
     val theme = state.activeTheme
     val hasRoom = LocalCafe.current || LocalMarket.current || theme.id == ThemeCatalog.KWIACIARNIA_ID
-    var townOpen by rememberSaveable { mutableStateOf(false) }
     var room by rememberSaveable(theme.id) { mutableStateOf(false) }
     var replay by remember { mutableStateOf<Int?>(null) }
     replay?.let { index ->
@@ -181,7 +185,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
         return
     }
     val board = state.boardState
-    val allowHint = !townOpen && state.settings.hints && board.tutorialStep == TutorialStep.DONE &&
+    val allowHint = state.settings.hints && board.tutorialStep == TutorialStep.DONE &&
         state.selectedCellIndex == null && state.activeBooster == null && !state.isDeleteMode &&
         !state.showInfoDialog && !state.showShopDialog && !state.showStageMapDialog &&
         !state.showThemePicker && !state.showBackpackDialog && !state.showStageRewardDialog &&
@@ -196,9 +200,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (townOpen) {
-            TownScreen(state,viewModel::manageTown, { viewModel.selectTheme(ThemeCatalog.WARZYWNIAK_ID) }) { townOpen=false }
-        } else if (room && hasRoom) {
+        if (room && hasRoom) {
             FlowerRoomScreen(state, viewModel) { room = false }
         } else {
         ThemeSceneBackground(
@@ -222,7 +224,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 onOpenInfo = viewModel::openInfoDialog,
                 onOpenAchievements = viewModel::openAchievementsDialog,
                 onOpenThemePicker = viewModel::openThemePicker,
-                onOpenTown = { townOpen=true },
+                onOpenTown = openTown,
                 onOpenStageMap = viewModel::openStageMapDialog,
                 onToggleSound = viewModel::toggleSound,
                 onOpenShop = { viewModel.openShopDialog(0) },

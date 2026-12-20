@@ -214,6 +214,7 @@ data class AchievementDef(
 )
 
 data class TownState(
+    val production: Production = Production(),
     val warehouse: Int = 0,
     val greenhouse: Int = 0,
     val workshop: Int = 0,

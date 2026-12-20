@@ -38,52 +38,76 @@ private val market get() = ThemeCatalog.byId(ThemeCatalog.WARZYWNIAK_ID)
 
 @Composable
 internal fun TownButton(town: TownState, open: () -> Unit, modifier: Modifier) {
-    val ready by produceState(town.ready(System.currentTimeMillis()),town.readyAt) {
-        delay((town.readyAt-System.currentTimeMillis()).coerceAtLeast(0))
-        value=town.ready(System.currentTimeMillis())
+    val deadline = listOfNotNull(town.readyAt.takeIf { town.quantity>0 },
+        town.production.jobs.values.minOfOrNull { it.finish }).minOrNull()
+    val ready by produceState(false,deadline) {
+        value=false
+        if (deadline!=null) {
+            delay((deadline-System.currentTimeMillis()).coerceAtLeast(0))
+            value=true
+        }
     }
     Column(modifier.width(49.dp).height(42.dp).clip(RoundedCornerShape(15.dp))
         .clickable(onClick=open).semantics { contentDescription="Otwórz miasteczko" },
         horizontalAlignment=Alignment.CenterHorizontally) {
         MarketSprite(13,Modifier.size(28.dp))
-        Text(if (ready) "Zbierz!" else "Miasto",color=if (ready) gold else cream,
+        Text(if (ready) "Gotowe" else "Miasto",color=if (ready) gold else cream,
             fontWeight=FontWeight.Black,fontSize=10.sp,lineHeight=11.sp)
     }
 }
 
 @Composable
-private fun Action(label: String, enabled: Boolean=true, click: () -> Unit) {
+internal fun Action(label: String, enabled: Boolean=true, click: () -> Unit) {
     GlossyPillButton(onClick=click,enabled=enabled,contentPadding=PaddingValues(horizontal=11.dp,vertical=8.dp)) {
         CasualShadowText(label,fontSize=13.sp)
     }
 }
 
 @Composable
-private fun Note(label: String) {
+internal fun Note(label: String) {
     Text(label,color=ink,fontSize=14.sp,lineHeight=19.sp)
 }
 
 @Composable
-private fun Heading(label: String) {
+internal fun Heading(label: String) {
     Text(label,color=pine,fontWeight=FontWeight.Black,fontSize=17.sp)
 }
 
 @Composable
-internal fun TownScreen(state: GameUiState, act: (TownAction)->String, switchMarket: ()->Unit, exit: ()->Unit) {
+internal fun TownScreen(state: GameUiState, act: (TownAction)->String, switchWorld: (String)->Unit, exit: ()->Unit) {
     val board=state.boardState
     val town=state.cozyProfile.town
+    var factory by rememberSaveable { mutableStateOf(false) }
+    val switchMarket = { switchWorld(market.id) }
     var selected by rememberSaveable { mutableStateOf<Building?>(null) }
     var purchase by remember { mutableStateOf<TownAction.Build?>(null) }
     var message by remember { mutableStateOf("") }
-    val now by produceState(System.currentTimeMillis(),town.readyAt) {
+    val end = maxOf(town.readyAt,town.production.jobs.values.maxOfOrNull { it.finish } ?: 0L)
+    val now by produceState(System.currentTimeMillis(),end) {
         do {
             value=System.currentTimeMillis()
-            if (value >= town.readyAt) break
+            if (value >= end) break
             delay(1000)
         } while (true)
     }
+    LaunchedEffect(message) {
+        if (message.isNotBlank()) {
+            delay(4000)
+            message=""
+        }
+    }
     fun open(b: Building?) { selected=b; message="" }
     fun submit(action: TownAction) { message=act(action) }
+    if (factory) {
+        ProductionScreen(state,now,::submit,message,
+            onWarehouse={ world ->
+                if (world!=board.themeId) switchWorld(world)
+                factory=false
+                open(Building.WAREHOUSE)
+            },
+            onBack={ factory=false; message="" })
+        return
+    }
     val building=selected
     BackHandler { if (building==null) exit() else open(null) }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pine,Color(0xFF062C2A))))
@@ -142,8 +166,17 @@ internal fun TownScreen(state: GameUiState, act: (TownAction)->String, switchMar
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cream).padding(14.dp),
                     verticalArrangement=Arrangement.spacedBy(9.dp)) panel@{
                     if (building==null) {
-                        Heading("Rozwijaj swoje miasteczko")
-                        Note("Dotknij budynku, żeby poznać jego możliwości. Inwestycje działają we wszystkich światach.")
+                        val ready = town.production.jobs.values.count { it.finish<=now }
+                        Row(verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            ProductionIcon(0,Modifier.size(52.dp))
+                            Column(Modifier.weight(1f)) {
+                                Heading("Przetwórnia")
+                                Note(if (ready>0) "Gotowe: $ready" else "Przepisy i kontrakty")
+                            }
+                            Action("Otwórz") { message=""; factory=true }
+                        }
+
                         Note("Magazyn zwalnia pola. Szklarnia produkuje warzywa. Warsztat wymienia je na narzędzia.")
                         if (town.quantity>0) {
                             Action(if(town.ready(now)) "Plon gotowy • odbierz" else "Sprawdź uprawę") { open(Building.GREENHOUSE) }

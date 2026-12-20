@@ -209,7 +209,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Dwuwierszowy górny nagłówek: przyciski i waluty + wstęga etapu i rozdziału
@@ -225,7 +225,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 onClaimReward = viewModel::onClaimStageReward
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // 2. Dwa równoległe zamówienia klientów (obsługa zamówień wieloskładnikowych)
             Row(
@@ -279,17 +279,27 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // 3. Smukły pasek Dziennego Grindu ze skrzynią nagród
-            DailyGrindStrip(
-                progress = state.boardState.dailyHarvestProgress,
-                target = state.boardState.dailyHarvestTarget,
-                canClaim = state.canClaimDailyChest,
-                onClick = viewModel::onClaimDailyChest
-            )
+            // 3. Licznik nad planszą pozostawia pierwszy rząd pól całkowicie widoczny.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                WoodGoldPanel(cornerRadius = 10.dp) {
+                    CasualShadowText(
+                        text = "Ruchy: ${state.remainingParMoves}  ${"★".repeat(state.projectedStars)}${"☆".repeat(3 - state.projectedStars)}",
+                        color = CasualColors.GoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+                DailyGrindStrip(
+                    progress = state.boardState.dailyHarvestProgress,
+                    target = state.boardState.dailyHarvestTarget,
+                    canClaim = state.canClaimDailyChest,
+                    onClick = viewModel::onClaimDailyChest
+                )
+            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // 4. Wyśrodkowana sekcja planszy: pasek odkryć + dynamiczna plansza
             val hintText = when {
@@ -307,7 +317,9 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val boardSide = minOf(maxWidth, (maxHeight - 40.dp).coerceAtLeast(180.dp))
+                val discoveryHeight = 30.dp
+                val gap = 2.dp
+                val boardSide = minOf(maxWidth, (maxHeight - discoveryHeight - gap).coerceAtLeast(0.dp))
                 val orderTargetLevels = state.boardState.orders
                     .flatMap { it.allRequirements }
                     .map { it.targetLevel }
@@ -322,10 +334,10 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                         highestDiscovered = state.boardState.highestDiscoveredLevel,
                         orderTargetLevels = orderTargetLevels,
                         onInspectItem = viewModel::onInspectItem,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(discoveryHeight)
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(gap))
 
                     MergeBoard(
                         theme = theme,
@@ -392,7 +404,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             if (state.activeBooster != null || state.isBoardFull || state.isDeleteMode) {
                 Row(
@@ -456,7 +468,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 onToggleBooster = viewModel::onToggleBooster
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // 6. Dolny 5-elementowy dok sterowania: Plecak | Sklep | Generator | Wystrój | Koło
             GeneratorFooter(
@@ -901,13 +913,13 @@ private fun TopHeaderBar(
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         // Wiersz 2: Wstęga Świata (wybór planszy) + Etap i Rozdział (Mapa 50 Etapów)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 57.dp)
+                .heightIn(min = 42.dp)
                 .semantics {
                     contentDescription = "${theme.name}, Etap ${board.stageIndex + 1} z ${GameEngine.TOTAL_STAGES}: ${state.chapterName}"
                 }
@@ -920,12 +932,12 @@ private fun TopHeaderBar(
                 theme.id == ThemeCatalog.KWIACIARNIA_ID -> roomIcon(active,2)
                 else -> 37
             }
-            val badge = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(40.dp)
+            val badge = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(32.dp)
             if (LocalCafe.current) CafeSprite(if (LocalJazz.current > 0) 13 else 15,badge) else if (LocalMarket.current) MarketSprite(13,badge) else BoutiqueSprite(emblem,badge)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center).padding(start = 46.dp, end = 19.dp, top = 7.dp, bottom = 7.dp),
+                    .align(Alignment.Center).padding(start = 39.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1148,13 +1160,13 @@ internal fun OrderCard(
         drawCircle(Color(0xFFFFDB93),1.6.dp.toPx(),pin+Offset(4.5.dp.toPx(),5.dp.toPx()))
     }
     Column(
-        modifier = modifier.then(pinned).heightIn(min = 105.dp)
+        modifier = modifier.then(pinned).heightIn(min = 83.dp)
             .shadow(4.dp, shape).clip(shape).background(Brush.verticalGradient(paper))
-            .border(if (ready) 2.dp else 1.dp, edge, shape).padding(5.dp),
+            .border(if (ready) 2.dp else 1.dp, edge, shape).padding(horizontal = 5.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.SpaceEvenly
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CustomerAvatarIllustration(customer.avatarKey, Modifier.size(43.dp))
+            CustomerAvatarIllustration(customer.avatarKey, Modifier.size(32.dp))
             Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
                 Text(customer.name, color = ink, fontWeight = FontWeight.Black, fontSize = 12.sp,
@@ -1189,8 +1201,8 @@ internal fun OrderCard(
                     .padding(horizontal = if (single) 4.dp else 1.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     ItemIllustration(item.artworkKey, Modifier.size(when (reqs.size) {
-                        1 -> 35.dp
-                        2 -> 30.dp
+                        1 -> 27.dp
+                        2 -> 25.dp
                         else -> 23.dp
                     }))
                     if (single) {
@@ -1207,7 +1219,7 @@ internal fun OrderCard(
         if (ready) {
             GlossyPillButton(onClick = onDeliver, topColor = CasualColors.GreenTop,
                 bottomColor = CasualColors.GreenBottom, borderColor = CasualColors.GoldLight,
-                cornerRadius = 10.dp, contentPadding = PaddingValues(vertical = 4.dp),
+                cornerRadius = 10.dp, contentPadding = PaddingValues(vertical = 3.dp),
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
                     scaleX = readyScale
                     scaleY = readyScale
@@ -1271,12 +1283,12 @@ private fun DailyGrindStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .padding(horizontal = 5.dp, vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             CasualShadowText(
-                text = "Dzienny zbiór: $progress/$safeTarget",
+                text = if (canClaim) "$progress/$safeTarget" else "Dzienny zbiór: $progress/$safeTarget",
                 color = CasualColors.GoldLight,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -1364,7 +1376,7 @@ private fun DiscoveryProgressStrip(
             .background(
                 Brush.verticalGradient(listOf(CasualColors.CreamLight, CasualColors.CreamDark))
             )
-            .padding(horizontal = 5.dp, vertical = 3.dp),
+            .padding(horizontal = 5.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -1394,8 +1406,8 @@ private fun DiscoveryProgressStrip(
                 ) {
                     Box(
                         modifier = Modifier
+                            .widthIn(max = 25.dp)
                             .fillMaxWidth()
-                            .widthIn(max = 30.dp)
                             .aspectRatio(1f)
                             .clip(CircleShape)
                             .background(

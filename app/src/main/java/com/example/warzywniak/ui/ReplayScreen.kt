@@ -38,10 +38,10 @@ internal fun ReplayScreen(
     Box(Modifier.fillMaxSize()) {
         ThemeSceneBackground(themeId = theme.id, activeDecorations = campaign.cozyProfile.activeDecorations,
             isGreenhouseStage = state.isGreenhouseStage, onDecorationTap = {})
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp),
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(shape = MaterialTheme.shapes.large, color = if (com.example.warzywniak.ui.artwork.LocalNight.current) Color(0xFFD4E5F0) else Color(0xFFFFF0D0)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(7.dp)) {
                     Text("Powtórka • Etap ${index + 1}   " + "★".repeat(state.projectedStars),
                         style = MaterialTheme.typography.titleLarge)
                     Text("Postęp ${board.stageProgress}/${board.stageTarget}   •   Ruchy ${board.stageMovesUsed}/${board.stageParMoves}")
@@ -49,7 +49,7 @@ internal fun ReplayScreen(
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row(Modifier.fillMaxWidth().height(130.dp).padding(vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 board.orders.forEachIndexed { slot, order ->
                     OrderCard(theme = theme, boardState = board, order = order,

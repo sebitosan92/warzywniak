@@ -172,9 +172,6 @@ fun MergeBoard(
     val currentActiveBooster by rememberUpdatedState(activeBooster)
     val currentOnTap by rememberUpdatedState(onCellTap)
     val currentOnDragComplete by rememberUpdatedState(onCellDragComplete)
-    val remainingParMoves = (boardState.stageParMoves - boardState.stageMovesUsed).coerceAtLeast(0)
-    val projectedStars = GameEngine.starsForMoves(boardState.stageMovesUsed, boardState.stageParMoves)
-
     var dragSession by remember { mutableStateOf<DragSession?>(null) }
 
     val needsBoardPulse = selectedCellIndex != null ||
@@ -341,12 +338,12 @@ fun MergeBoard(
         }
     }
 
-    val outerShape = RoundedCornerShape(24.dp)
-    val midShape = RoundedCornerShape(22.dp)
-    val goldShape = RoundedCornerShape(18.dp)
+    val outerShape = RoundedCornerShape(16.dp)
+    val midShape = RoundedCornerShape(15.dp)
+    val goldShape = RoundedCornerShape(13.dp)
     val innerGridShape = RoundedCornerShape(13.dp)
 
-    // Drewniano-złota rama 2.5D planszy + pływająca odznaka ruchów i gwiazdek
+    // Drewniano-złota rama 2.5D planszy
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -354,7 +351,7 @@ fun MergeBoard(
                 .shadow(14.dp, outerShape)
                 .clip(outerShape)
                 .background(CasualColors.DarkWoodOutline)
-                .padding(2.dp)
+                .padding(1.dp)
                 .clip(midShape)
                 .background(
                     Brush.verticalGradient(
@@ -372,17 +369,17 @@ fun MergeBoard(
                         cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx())
                     )
                 }
-                .padding(6.dp)
+                .padding(2.dp)
                 .clip(goldShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(palette.goldHighlight, palette.orderCardBorder, CasualColors.GoldDark)
                     )
                 )
-                .padding(2.5.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .padding(1.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(palette.boardFrameInner)
-                .padding(3.dp)
+                .padding(1.dp)
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
@@ -405,7 +402,7 @@ fun MergeBoard(
 
                 val isDenseBoard = boardSize >= 8
                 val tileCornerDp = if (isDenseBoard) 5.dp else 7.dp
-                val tilePaddingDp = if (isDenseBoard) .7.dp else 1.dp
+                val tilePaddingDp = .5.dp
                 val treasureBadgeSize = if (isDenseBoard) 14.dp else 16.dp
                 val lockBadgeSize = if (isDenseBoard) 12.dp else 16.dp
                 val lockIconSize = if (isDenseBoard) 7.5.dp else 8.5.dp
@@ -631,12 +628,7 @@ fun MergeBoard(
                                             }
                                             val itemOffsetY = if (spawnPopIndex == idx) spawnArcY.value else 0f
                                             val itemAlpha = if (isSemiLocked) 0.86f else 1f
-                                            val itemPad = when {
-                                                isDenseBoard && isSemiLocked -> 3.dp
-                                                isDenseBoard -> 2.dp
-                                                isSemiLocked -> 4.5.dp
-                                                else -> 3.dp
-                                            }
+                                            val itemPad = if (isSemiLocked) 1.dp else 0.dp
 
                                             Box(
                                                 modifier = Modifier
@@ -992,7 +984,7 @@ fun MergeBoard(
                             x = fromCenter.x + (toCenter.x - fromCenter.x) * t,
                             y = fromCenter.y + (toCenter.y - fromCenter.y) * t
                         )
-                        val itemSizeDp = cellSizeDp * 0.88f
+                        val itemSizeDp = cellSizeDp * 0.96f
                         val halfItemPx = with(density) { itemSizeDp.toPx() / 2f }
 
                         Box(
@@ -1229,31 +1221,6 @@ fun MergeBoard(
             }
         }
     }
-
-        // Kompaktowy licznik ruchów i przewidywanych gwiazdek na górnej ramce planszy
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = 12.dp, y = (-3).dp)
-                .zIndex(35f)
-                .shadow(4.dp, RoundedCornerShape(9.dp))
-                .clip(RoundedCornerShape(9.dp))
-                .background(CasualColors.DarkWoodOutline)
-                .padding(1.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(CasualColors.GoldMain)
-                .padding(1.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(Brush.verticalGradient(listOf(CasualColors.WoodMedium, CasualColors.WoodDeep)))
-                .padding(horizontal = 7.dp, vertical = 1.5.dp)
-        ) {
-            CasualShadowText(
-                text = "Ruchy: $remainingParMoves • ${"★".repeat(projectedStars)}${"☆".repeat(3 - projectedStars)}",
-                color = CasualColors.GoldLight,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
     }
 }
 

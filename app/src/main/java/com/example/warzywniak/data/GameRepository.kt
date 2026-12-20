@@ -3,6 +3,8 @@ package com.example.warzywniak.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.warzywniak.domain.GameEngine
+import com.example.warzywniak.model.TownState
+import com.example.warzywniak.domain.Crop
 import com.example.warzywniak.model.AppSettings
 import com.example.warzywniak.model.BoardSaveState
 import com.example.warzywniak.model.CozyProfileState
@@ -210,10 +212,34 @@ class GameRepository(context: Context) {
         return parseCozyProfile(raw) ?: CozyProfileState()
     }
 
+    private fun parseTown(json: JSONObject?): TownState {
+        if (json == null) return TownState()
+        val town = TownState(warehouse=json.optInt("warehouse").coerceIn(0,3),
+            greenhouse=json.optInt("greenhouse").coerceIn(0,3),
+            workshop=json.optInt("workshop").coerceIn(0,3))
+        val stock = buildMap {
+            for (theme in ThemeCatalog.allThemes) {
+                val row = json.optJSONObject("stock")?.optJSONArray(theme.id) ?: continue
+                val levels = List(minOf(row.length(),town.capacity)) { row.optInt(it) }
+                    .filter { it in 1..theme.maxLevel || it == GameEngine.WILD_CARD_LEVEL }
+                if (levels.isNotEmpty()) put(theme.id,levels)
+            }
+        }
+        val crop = json.optInt("crop")
+        val quantity = json.optInt("quantity")
+        val ready = json.optLong("readyAt")
+        val recipe = Crop.entries.firstOrNull { it.level==crop }
+        return if (quantity in 1..town.greenhouse && recipe != null && ready>0)
+            town.copy(stock=stock,crop=crop,quantity=quantity,
+                readyAt=minOf(ready,System.currentTimeMillis()+recipe.minutes*60000L))
+        else town.copy(stock=stock)
+    }
+
     private fun parseCozyProfile(raw: String): CozyProfileState? {
         return try {
             val obj = JSONObject(raw)
             CozyProfileState(
+                town = parseTown(obj.optJSONObject("town")),
                 ownedDecorations = parseStringSet(obj.optJSONArray("ownedDecorations")),
                 cafeRemaining = obj.optInt("cafeRemaining",0).coerceIn(0,CafeEvening.duration),
                 cafeEvenings = obj.optInt("cafeEvenings",0).coerceAtLeast(0),
@@ -240,6 +266,18 @@ class GameRepository(context: Context) {
     private fun serializeProfile(profile: CozyProfileState) =
         JSONObject().apply {
             put("schemaVersion", SCHEMA_VERSION)
+            put("town", JSONObject().apply {
+                val town = profile.town
+                put("warehouse",town.warehouse)
+                put("greenhouse",town.greenhouse)
+                put("workshop",town.workshop)
+                put("crop",town.crop)
+                put("quantity",town.quantity)
+                put("readyAt",town.readyAt)
+                put("stock",JSONObject().apply {
+                    town.stock.forEach { (id,levels) -> put(id,JSONArray(levels)) }
+                })
+            })
             put("ownedDecorations", JSONArray(profile.ownedDecorations.toList()))
             put("cafeRemaining",profile.cafeRemaining)
             put("cafeEvenings",profile.cafeEvenings)

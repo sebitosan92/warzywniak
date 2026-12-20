@@ -71,6 +71,9 @@ class FlowerVisualTest {
                 capture("stage${stage+1}_$dark")
             }
         }
+        compose.onNodeWithContentDescription("Otwórz miasteczko").performClick()
+        compose.onNodeWithText("Miasteczko").assertIsDisplayed()
+        compose.onNodeWithText("Do gry").performClick()
         compose.onNodeWithContentDescription("Wystrój i dekoracje straganu").performClick()
         for (seat in 0..2) {
             val items = if (cafe) setOf("cafe_machine_$seat","cafe_sofa_$seat","cafe_lamp_$seat","cafe_tower_$seat","decor_cat")

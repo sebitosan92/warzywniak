@@ -1610,6 +1610,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun manageTown(action: com.example.warzywniak.domain.TownAction): String {
+        val current = _uiState.value
+        val result = com.example.warzywniak.domain.Town.apply(current.boardState,
+            current.cozyProfile.town,action,System.currentTimeMillis())
+        if (result.town != current.cozyProfile.town || result.board != current.boardState) {
+            val profile = current.cozyProfile.copy(town=result.town)
+            repository.saveBoardState(result.board,profile)
+            _uiState.update { it.copy(boardState=result.board,cozyProfile=profile,lastMove=null,
+                selectedCellIndex=null,highlightedPair=null,activeBooster=null,isDeleteMode=false) }
+        }
+        return result.message
+    }
+
     fun startCafeEvening() {
         val current = _uiState.value
         if (current.activeTheme.id != ThemeCatalog.KAWIARNIA_ID ||

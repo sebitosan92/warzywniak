@@ -24,7 +24,10 @@ class BackupTest {
             repository.saveBoardState(board.copy(coins = 782, mergeCounts = mapOf(2 to 7)))
         }
         val active = setOf("flower_seat_0", "flower_light_1", "flower_basket_2", "flower_rug_1","decor_cat","cafe_sofa_1","cafe_machine_2")
-        val profile = CozyProfileState(cafeRemaining=3,cafeEvenings=2,cafePhotos=setOf("0102","1120"),
+        val town = com.example.warzywniak.model.TownState(warehouse=2,greenhouse=3,workshop=1,
+            crop=2,quantity=2,readyAt=System.currentTimeMillis()+90000,
+            stock=mapOf(theme.id to listOf(2,2,3,GameEngine.WILD_CARD_LEVEL)))
+        val profile = CozyProfileState(town=town,cafeRemaining=3,cafeEvenings=2,cafePhotos=setOf("0102","1120"),
             activeDecorations = active, ownedDecorations = active, customLoveNotes = listOf("Róże ❤️"))
         repository.saveBoardState(repository.loadOrCreateBoardState(theme),profile)
         for (mode in listOf("day", "night", "auto")) {

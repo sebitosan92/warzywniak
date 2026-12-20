@@ -213,7 +213,21 @@ data class AchievementDef(
     val rewardCoins: Int = 0
 )
 
+data class TownState(
+    val warehouse: Int = 0,
+    val greenhouse: Int = 0,
+    val workshop: Int = 0,
+    val stock: Map<String,List<Int>> = emptyMap(),
+    val crop: Int = 0,
+    val quantity: Int = 0,
+    val readyAt: Long = 0
+) {
+    val capacity get() = warehouse * 6
+    fun ready(now: Long) = quantity > 0 && now >= readyAt
+}
+
 data class CozyProfileState(
+    val town: TownState = TownState(),
     val ownedDecorations: Set<String> = emptySet(),
     val activeDecorations: Set<String> = emptySet(),
     val cafeRemaining: Int = 0,

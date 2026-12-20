@@ -173,6 +173,7 @@ internal fun GameContent(viewModel: GameViewModel, state: GameUiState) {
 private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
     val theme = state.activeTheme
     val hasRoom = LocalCafe.current || LocalMarket.current || theme.id == ThemeCatalog.KWIACIARNIA_ID
+    var townOpen by rememberSaveable { mutableStateOf(false) }
     var room by rememberSaveable(theme.id) { mutableStateOf(false) }
     var replay by remember { mutableStateOf<Int?>(null) }
     replay?.let { index ->
@@ -180,7 +181,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
         return
     }
     val board = state.boardState
-    val allowHint = state.settings.hints && board.tutorialStep == TutorialStep.DONE &&
+    val allowHint = !townOpen && state.settings.hints && board.tutorialStep == TutorialStep.DONE &&
         state.selectedCellIndex == null && state.activeBooster == null && !state.isDeleteMode &&
         !state.showInfoDialog && !state.showShopDialog && !state.showStageMapDialog &&
         !state.showThemePicker && !state.showBackpackDialog && !state.showStageRewardDialog &&
@@ -195,7 +196,9 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (room && hasRoom) {
+        if (townOpen) {
+            TownScreen(state,viewModel::manageTown, { viewModel.selectTheme(ThemeCatalog.WARZYWNIAK_ID) }) { townOpen=false }
+        } else if (room && hasRoom) {
             FlowerRoomScreen(state, viewModel) { room = false }
         } else {
         ThemeSceneBackground(
@@ -219,6 +222,7 @@ private fun ThemedGame(viewModel: GameViewModel, state: GameUiState) {
                 onOpenInfo = viewModel::openInfoDialog,
                 onOpenAchievements = viewModel::openAchievementsDialog,
                 onOpenThemePicker = viewModel::openThemePicker,
+                onOpenTown = { townOpen=true },
                 onOpenStageMap = viewModel::openStageMapDialog,
                 onToggleSound = viewModel::toggleSound,
                 onOpenShop = { viewModel.openShopDialog(0) },
@@ -704,6 +708,7 @@ private fun TopHeaderBar(
     onOpenInfo: () -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenThemePicker: () -> Unit,
+    onOpenTown: () -> Unit,
     onOpenStageMap: () -> Unit,
     onToggleSound: () -> Unit,
     onOpenShop: () -> Unit,
@@ -925,19 +930,11 @@ private fun TopHeaderBar(
                 }
         ) {
             CarvedSign(Modifier.matchParentSize(), floral = LocalMarket.current)
-            val active = state.cozyProfile.activeDecorations
-            val emblem = when {
-                "decor_cat" in active -> 22
-                "decor_flowers" in active -> 21
-                theme.id == ThemeCatalog.KWIACIARNIA_ID -> roomIcon(active,2)
-                else -> 37
-            }
-            val badge = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(32.dp)
-            if (LocalCafe.current) CafeSprite(if (LocalJazz.current > 0) 13 else 15,badge) else if (LocalMarket.current) MarketSprite(13,badge) else BoutiqueSprite(emblem,badge)
+            TownButton(state.cozyProfile.town,onOpenTown,Modifier.align(Alignment.CenterStart))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center).padding(start = 39.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+                    .align(Alignment.Center).padding(start = 51.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
